@@ -39,15 +39,21 @@ class AccountOnFile internal constructor(
     }
 
     fun getWritableAttributes(): List<AccountOnFileAttribute> {
-        return attributes.filter { it.status != AccountOnFileAttribute.Status.READ_ONLY }
+        return attributes.filter { !isReadOnly(it) }
     }
 
     fun getReadOnlyAttributes(): List<AccountOnFileAttribute> {
-        return attributes.filter { it.status == AccountOnFileAttribute.Status.READ_ONLY }
+        return attributes.filter { isReadOnly(it) }
     }
 
     fun isWritable(fieldId: String): Boolean {
-        return attributeByKey[fieldId]?.status != AccountOnFileAttribute.Status.READ_ONLY
+        val attribute = attributeByKey[fieldId] ?: return true
+
+        return !isReadOnly(attribute)
+    }
+
+    private fun isReadOnly(attribute: AccountOnFileAttribute): Boolean {
+        return attribute.status == AccountOnFileAttribute.Status.READ_ONLY && attribute.value.isNotEmpty()
     }
 
     companion object {

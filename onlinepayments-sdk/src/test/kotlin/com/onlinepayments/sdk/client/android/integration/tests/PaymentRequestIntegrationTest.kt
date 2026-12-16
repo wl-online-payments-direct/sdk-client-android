@@ -22,6 +22,7 @@ import com.onlinepayments.sdk.client.android.facade.OnlinePaymentsSdk
 import com.onlinepayments.sdk.client.android.integration.BaseIntegrationTest
 import com.onlinepayments.sdk.client.android.integration.utils.ServerApiHelper
 import com.onlinepayments.sdk.client.android.integration.utils.TestConfig
+import com.onlinepayments.sdk.client.android.testUtil.TestDates
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -129,7 +130,7 @@ class PaymentRequestIntegrationTest : BaseIntegrationTest() {
         tokenRequest.cardNumber = TestConfig.cardNumberWithSurcharge
         tokenRequest.cardholderName = "Test Cardholder"
         tokenRequest.securityCode = "123"
-        tokenRequest.expiryDate = "1230"
+        tokenRequest.expiryDate = TestDates.futureExpiryDate("MMyy")
 
         val encryptedTokenRequest = sdk.encryptTokenRequest(tokenRequest)
         val tokenResponse = ServerApiHelper.createToken(encryptedTokenRequest.encryptedCustomerInput)
@@ -160,8 +161,8 @@ class PaymentRequestIntegrationTest : BaseIntegrationTest() {
     }
 
     private fun getValidExpiryDate(product: com.onlinepayments.sdk.client.android.domain.paymentProduct.PaymentProduct): String {
-        val maskedValue = product.getField("expiryDate")!!.applyMask("122030")
-        return if (maskedValue?.length == 5) "1230" else "122030"
+        val maskedValue = product.getField("expiryDate")!!.applyMask(TestDates.futureExpiryDate("MMyyyy"))
+        return if (maskedValue?.length == 5) TestDates.futureExpiryDate("MMyy") else TestDates.futureExpiryDate("MMyyyy")
     }
 
     private fun assertValidEncryptedRequest(result: EncryptedRequest) {

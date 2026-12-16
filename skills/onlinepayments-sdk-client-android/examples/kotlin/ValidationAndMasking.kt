@@ -66,8 +66,9 @@ fun fieldErrors(paymentRequest: PaymentRequest, fieldId: String): List<String> =
 
 // [START validate-payment-request]
 // Call before encrypting. Returns the error messages per field id; empty when the request is valid.
-// With an account on file, the SDK validates the fields the customer must enter (MUST_WRITE) and
-// the fields the customer changed.
+// With an account on file, the SDK validates the fields the customer must enter (MUST_WRITE), the
+// fields the customer changed, and the fields the stored card has no value for (for example a
+// missing cardholder name).
 fun validatePaymentRequest(paymentRequest: PaymentRequest): Map<String, List<String>> =
     paymentRequest.validate().errors.groupBy(
         keySelector = { it.paymentProductFieldId },

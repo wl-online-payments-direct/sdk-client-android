@@ -18,6 +18,7 @@ import com.onlinepayments.sdk.client.android.infrastructure.apiModels.accountOnF
 import com.onlinepayments.sdk.client.android.infrastructure.apiModels.paymentProduct.PaymentProductDto
 import com.onlinepayments.sdk.client.android.infrastructure.factories.PaymentProductFactory
 import com.onlinepayments.sdk.client.android.testUtil.GsonHelper
+import com.onlinepayments.sdk.client.android.testUtil.TestDates
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -176,7 +177,7 @@ class PaymentRequestTest {
     @Test
     fun `should return empty errors and isValid when all fields set correctly`() {
         paymentRequest.setValue("cardNumber", "7822551678890142249")
-        paymentRequest.setValue("expiryDate", "11/2026")
+        paymentRequest.setValue("expiryDate", TestDates.futureExpiryDate("MM/yyyy"))
         paymentRequest.setValue("cvv", "123")
         paymentRequest.setValue("cardholderName", "test")
 
@@ -252,7 +253,7 @@ class PaymentRequestTest {
 
         val paymentRequest = PaymentRequest(paymentProduct, accountOnFile)
 
-        paymentRequest.setValue("expiryDate", "11/2026")
+        paymentRequest.setValue("expiryDate", TestDates.futureExpiryDate("MM/yyyy"))
         paymentRequest.setValue("cvv", "123")
 
 
@@ -274,7 +275,7 @@ class PaymentRequestTest {
         val paymentRequest = PaymentRequest(paymentProduct, accountOnFile)
 
         paymentRequest.setValue("cardNumber", "7822551678890142249")
-        paymentRequest.setValue("expiryDate", "11/2026")
+        paymentRequest.setValue("expiryDate", TestDates.futureExpiryDate("MM/yyyy"))
         paymentRequest.setValue("cvv", "123")
         paymentRequest.setValue("cardholderName", "1") // too short, minLength is 2
 
@@ -296,7 +297,7 @@ class PaymentRequestTest {
 
         val paymentRequest = PaymentRequest(paymentProduct, accountOnFile)
 
-        paymentRequest.setValue("expiryDate", "11/2026")
+        paymentRequest.setValue("expiryDate", TestDates.futureExpiryDate("MM/yyyy"))
 
         val validationResult = paymentRequest.validate()
 

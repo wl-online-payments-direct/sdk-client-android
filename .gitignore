@@ -64,3 +64,5 @@ lint/tmp/
 
 # other
 .DS_Store
+
+.idea/

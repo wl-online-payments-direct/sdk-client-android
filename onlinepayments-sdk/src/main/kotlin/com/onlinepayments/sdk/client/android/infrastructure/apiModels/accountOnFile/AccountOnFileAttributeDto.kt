@@ -19,10 +19,10 @@ internal data class AccountOnFileAttributeDto(
     val key: String,
 
     @SerializedName("value")
-    val value: String,
+    val value: String?,
 
     @SerializedName("status")
-    val status: Status
+    val status: Status?
 ) {
     enum class Status {
         @SerializedName("READ_ONLY")

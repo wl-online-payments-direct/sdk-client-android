@@ -18,6 +18,7 @@ import com.onlinepayments.sdk.client.android.domain.paymentRequest.EncryptedRequ
 import com.onlinepayments.sdk.client.android.integration.BaseIntegrationTest
 import com.onlinepayments.sdk.client.android.integration.utils.ServerApiHelper
 import com.onlinepayments.sdk.client.android.integration.utils.TestConfig
+import com.onlinepayments.sdk.client.android.testUtil.TestDates
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -85,7 +86,7 @@ class CreditCardTokenRequestIntegrationTest : BaseIntegrationTest() {
             mapOf<String, Any?>(
                 "cardNumber" to TestConfig.cardNumberVisa,
                 "cardholderName" to "Test Cardholder",
-                "expiryDate" to "1230",
+                "expiryDate" to TestDates.futureExpiryDate("MMyy"),
                 "cvv" to "123",
                 "paymentProductId" to TestConfig.productIdVisa
             ),
@@ -155,7 +156,7 @@ class CreditCardTokenRequestIntegrationTest : BaseIntegrationTest() {
         request.cardNumber = TestConfig.cardNumberVisa
         request.cardholderName = "Test Cardholder"
         request.securityCode = "123"
-        request.expiryDate = "1230"
+        request.expiryDate = TestDates.futureExpiryDate("MMyy")
         return request
     }
 

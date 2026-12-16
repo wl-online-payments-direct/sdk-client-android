@@ -50,6 +50,7 @@ import com.onlinepayments.sdk.client.android.infrastructure.factories.PaymentPro
 import com.onlinepayments.sdk.client.android.infrastructure.providers.LoggerProvider;
 import com.onlinepayments.sdk.client.android.infrastructure.utils.Logger;
 import com.onlinepayments.sdk.client.android.testUtil.GsonHelperJava;
+import com.onlinepayments.sdk.client.android.testUtil.TestDates;
 
 import org.junit.After;
 import org.junit.Before;
@@ -229,7 +230,7 @@ public class OnlinePaymentsSdkJavaTest {
         PaymentRequest request = new PaymentRequest(paymentProduct, null, false);
 
         request.setValue("cardNumber", "7822551678890142249");
-        request.setValue("expiryDate", "122030");
+        request.setValue("expiryDate", TestDates.futureExpiryDate("MMyyyy"));
         request.setValue("cvv", "123");
         request.setValue("cardholderName", "Test");
 

@@ -17,6 +17,7 @@ import com.onlinepayments.sdk.client.android.domain.paymentRequest.PaymentReques
 import com.onlinepayments.sdk.client.android.integration.BaseMockIntegrationTest
 import com.onlinepayments.sdk.client.android.integration.utils.MockServerHelper
 import com.onlinepayments.sdk.client.android.integration.utils.TestConfig
+import com.onlinepayments.sdk.client.android.testUtil.TestDates
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -63,7 +64,7 @@ class PaymentRequestMockIntegrationTest : BaseMockIntegrationTest() {
             val request = PaymentRequest(paymentProduct, null, false)
             request.setValue("cardholderName", "Test Cardholder")
             request.setValue("cvv", "123")
-            request.setValue("expiryDate", "1230")
+            request.setValue("expiryDate", TestDates.futureExpiryDate("MMyy"))
 
             try {
                 assertFailsWith<InvalidArgumentException> {

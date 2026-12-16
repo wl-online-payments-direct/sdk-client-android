@@ -39,6 +39,7 @@ import com.onlinepayments.sdk.client.android.infrastructure.providers.LoggerProv
 import com.onlinepayments.sdk.client.android.infrastructure.utils.GooglePayUtil
 import com.onlinepayments.sdk.client.android.infrastructure.utils.Logger
 import androidx.test.core.app.ApplicationProvider
+import com.onlinepayments.sdk.client.android.testUtil.TestDates
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import com.onlinepayments.sdk.client.android.testUtil.GsonHelper
@@ -278,7 +279,7 @@ class OnlinePaymentsSDKTest {
 
         val paymentRequest = PaymentRequest(paymentProduct, null, false)
         paymentRequest.setValue("cardNumber", "7822551678890142249")
-        paymentRequest.setValue("expiryDate", "122030")
+        paymentRequest.setValue("expiryDate", TestDates.futureExpiryDate("MMyyyy"))
         paymentRequest.setValue("cvv", "123")
         paymentRequest.setValue("cardholderName", "John Doe")
 
@@ -589,7 +590,7 @@ class OnlinePaymentsSDKTest {
         val paymentProduct = getSdk().getPaymentProduct(1, paymentContext)
         val paymentRequest = PaymentRequest(paymentProduct, null, false)
         paymentRequest.setValue("cardNumber", "7822551678890142249")
-        paymentRequest.setValue("expiryDate", "122030")
+        paymentRequest.setValue("expiryDate", TestDates.futureExpiryDate("MMyyyy"))
         paymentRequest.setValue("cvv", "123")
         paymentRequest.setValue("cardholderName", "John Doe")
 

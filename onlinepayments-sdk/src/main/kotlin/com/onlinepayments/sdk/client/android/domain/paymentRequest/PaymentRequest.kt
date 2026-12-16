@@ -94,7 +94,7 @@ class PaymentRequest(
             val fieldsToValidate = this.paymentProduct.fields.filter { field ->
                 val hasUserValue = this.getField(field.id).getValue() != null
 
-                if (aof.getAttribute(field.id) == null) {
+                if (aof.getValue(field.id).isNullOrEmpty()) {
                     return@filter true
                 }
 

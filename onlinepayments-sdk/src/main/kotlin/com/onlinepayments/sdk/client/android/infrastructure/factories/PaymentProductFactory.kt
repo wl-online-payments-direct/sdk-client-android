@@ -82,11 +82,11 @@ internal class PaymentProductFactory : IPaymentProductFactory {
         val attributes = dto.attributes.map { dto ->
             AccountOnFileAttribute(
                 key = dto.key,
-                value = dto.value,
+                value = dto.value ?: "",
                 status = when (dto.status) {
                     AccountOnFileAttributeDto.Status.READ_ONLY -> AccountOnFileAttribute.Status.READ_ONLY
-                    AccountOnFileAttributeDto.Status.CAN_WRITE -> AccountOnFileAttribute.Status.CAN_WRITE
                     AccountOnFileAttributeDto.Status.MUST_WRITE -> AccountOnFileAttribute.Status.MUST_WRITE
+                    AccountOnFileAttributeDto.Status.CAN_WRITE, null -> AccountOnFileAttribute.Status.CAN_WRITE
                 }
             )
         }

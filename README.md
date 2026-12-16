@@ -70,7 +70,7 @@ every SDK build.
 
 - **Where it is:** `skills/onlinepayments-sdk-client-android/` in this repository. Start with `SKILL.md`.
 - **Online link for the SDK version you use:**
-  https://raw.githubusercontent.com/wl-online-payments-direct/sdk-client-android/v5.2.0/skills/onlinepayments-sdk-client-android/SKILL.md
+  https://raw.githubusercontent.com/wl-online-payments-direct/sdk-client-android/v5.2.1/skills/onlinepayments-sdk-client-android/SKILL.md
   (replace the version in the link with the tag of your SDK version). The skill is not part of the AAR: an agent
   cannot read an AAR, and files in an AAR's `assets` or `res` folders would end up in your app.
 - **Add it to your project:** copy the folder `skills/onlinepayments-sdk-client-android/` from the
@@ -79,7 +79,7 @@ every SDK build.
 
 ```
 When you change code that uses com.worldline-solutions:sdk-client-android, first read
-https://raw.githubusercontent.com/wl-online-payments-direct/sdk-client-android/v5.2.0/skills/onlinepayments-sdk-client-android/SKILL.md
+https://raw.githubusercontent.com/wl-online-payments-direct/sdk-client-android/v5.2.1/skills/onlinepayments-sdk-client-android/SKILL.md
 and follow its rules and examples.
 ```
 

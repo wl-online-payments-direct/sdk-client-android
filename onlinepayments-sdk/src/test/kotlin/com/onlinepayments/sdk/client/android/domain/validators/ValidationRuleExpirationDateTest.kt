@@ -223,12 +223,10 @@ class ValidationRuleExpirationDateTest {
 
     @Test
     fun `should parse MMYY format correctly when year matches current year`() {
-        val now = YearMonth.now()
-        val currentYearShort = String.format("%02d", now.year % 100)
-        val nextMonth = now.plusMonths(1)
+        val currentYearShort = String.format("%02d", YearMonth.now().year % 100)
 
-        // Create MMYY for next month with current year's last 2 digits
-        val value = String.format("%02d%s", nextMonth.monthValue, currentYearShort)
+        // December of the current year is never in the past
+        val value = "12$currentYearShort"
 
         val result = validator.validate(value)
 

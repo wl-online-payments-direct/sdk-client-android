@@ -60,6 +60,7 @@ import com.onlinepayments.sdk.client.android.facade.listeners.SurchargeCalculati
 import com.onlinepayments.sdk.client.android.infrastructure.providers.LoggerProvider;
 import com.onlinepayments.sdk.client.android.infrastructure.utils.Logger;
 import com.onlinepayments.sdk.client.android.testUtil.GsonHelperJava;
+import com.onlinepayments.sdk.client.android.testUtil.TestDates;
 
 import org.jetbrains.annotations.NotNull;
 import org.junit.After;
@@ -329,7 +330,7 @@ public class OnlinePaymentsSdkListenersJavaTest {
 
         PaymentRequest request = new PaymentRequest(product, null, false);
         request.setValue("cardNumber", "7822551678890142249");
-        request.setValue("expiryDate", "122030");
+        request.setValue("expiryDate", TestDates.futureExpiryDate("MMyyyy"));
         request.setValue("cvv", "123");
         request.setValue("cardholderName", "John Doe");
 

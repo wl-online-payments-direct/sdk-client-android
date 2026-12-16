@@ -99,7 +99,7 @@ import kotlinx.coroutines.runBlocking
  * ## Working with AI agents
  *
  * An Agent Skill with the mandatory rules and tested example code for this SDK is available at
- * https://raw.githubusercontent.com/wl-online-payments-direct/sdk-client-android/v5.2.0/skills/onlinepayments-sdk-client-android/SKILL.md
+ * https://raw.githubusercontent.com/wl-online-payments-direct/sdk-client-android/v5.2.1/skills/onlinepayments-sdk-client-android/SKILL.md
  * AI coding agents should read it before writing code that uses this class.
  *
  * @see SessionData

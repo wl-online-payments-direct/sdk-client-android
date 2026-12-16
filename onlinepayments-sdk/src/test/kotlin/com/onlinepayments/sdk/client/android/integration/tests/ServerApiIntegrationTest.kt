@@ -16,6 +16,7 @@ import com.onlinepayments.sdk.client.android.domain.paymentRequest.PaymentReques
 import com.onlinepayments.sdk.client.android.integration.BaseIntegrationTest
 import com.onlinepayments.sdk.client.android.integration.utils.ServerApiHelper
 import com.onlinepayments.sdk.client.android.integration.utils.TestConfig
+import com.onlinepayments.sdk.client.android.testUtil.TestDates
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertFalse
@@ -68,7 +69,7 @@ class ServerApiIntegrationTest : BaseIntegrationTest() {
     private fun getValidExpiryDate(
         paymentProduct: com.onlinepayments.sdk.client.android.domain.paymentProduct.PaymentProduct
     ): String {
-        val maskedValue = paymentProduct.getField("expiryDate")!!.applyMask("122030")
-        return if (maskedValue?.length == 5) "1230" else "122030"
+        val maskedValue = paymentProduct.getField("expiryDate")!!.applyMask(TestDates.futureExpiryDate("MMyyyy"))
+        return if (maskedValue?.length == 5) TestDates.futureExpiryDate("MMyy") else TestDates.futureExpiryDate("MMyyyy")
     }
 }

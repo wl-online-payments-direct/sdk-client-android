@@ -23,6 +23,7 @@ import com.onlinepayments.sdk.client.android.infrastructure.apiModels.publicKey.
 import com.onlinepayments.sdk.client.android.infrastructure.factories.PaymentProductFactory
 import com.onlinepayments.sdk.client.android.infrastructure.interfaces.IApiClient
 import androidx.test.core.app.ApplicationProvider
+import com.onlinepayments.sdk.client.android.testUtil.TestDates
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import com.onlinepayments.sdk.client.android.testUtil.GsonHelper
@@ -200,7 +201,7 @@ class EncryptionServiceTest {
         val request = PaymentRequest(paymentProduct)
 
         request.setValue("cvv", "123")
-        request.setValue("expiryDate", "1226")
+        request.setValue("expiryDate", TestDates.futureExpiryDate("MMyy"))
         request.setValue("cardNumber", "4567350000427977")
         request.getField("cardholderName").setValue("Test cardholder")
 
@@ -238,7 +239,7 @@ class EncryptionServiceTest {
             paymentRequest.getField("cardNumber").setValue("7822551678890142249")
             paymentRequest.getField("cardholderName").setValue("Test cardholder name")
             paymentRequest.getField("cvv").setValue("123")
-            paymentRequest.getField("expiryDate").setValue("1226")
+            paymentRequest.getField("expiryDate").setValue(TestDates.futureExpiryDate("MMyy"))
 
             assertTrue(paymentRequest.validate().errors.isEmpty())
 
@@ -275,7 +276,7 @@ class EncryptionServiceTest {
             paymentRequest.getField("cardNumber").setValue("4222422242224222")
             paymentRequest.getField("cardholderName").setValue("Test cardholder name")
             paymentRequest.getField("cvv").setValue("123")
-            paymentRequest.getField("expiryDate").setValue("1226")
+            paymentRequest.getField("expiryDate").setValue(TestDates.futureExpiryDate("MMyy"))
 
             coEvery {
                 apiClient.getPublicKey(any())

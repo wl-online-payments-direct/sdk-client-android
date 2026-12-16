@@ -91,8 +91,9 @@ public final class ValidationAndMasking {
 
     // [START validate-payment-request-java]
     // Call before encrypting. Returns the error messages per field id; empty when the request is valid.
-    // With an account on file, the SDK validates the fields the customer must enter (MUST_WRITE) and
-    // the fields the customer changed.
+    // With an account on file, the SDK validates the fields the customer must enter (MUST_WRITE), the
+    // fields the customer changed, and the fields the stored card has no value for (for example a
+    // missing cardholder name).
     public static Map<String, List<String>> validatePaymentRequest(PaymentRequest paymentRequest) {
         Map<String, List<String>> errorsByField = new LinkedHashMap<>();
         for (ValidationErrorMessage error : paymentRequest.validate().getErrors()) {
