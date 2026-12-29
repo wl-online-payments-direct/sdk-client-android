@@ -123,7 +123,7 @@ val configuration = SdkConfiguration(
     sdkIdentifier = null
 )
 
-val sdk = OnlinePaymentsSdk(sessionData, context, configuration)</code></pre><p>The SDK provides three variants for most operations:</p><ul><li><p>Suspend functions: For use with Kotlin coroutines (recommended)</p></li><li><p>Sync functions: Blocking calls that run on the current thread</p></li><li><p>Listener functions: Callback-based for Java compatibility, callbacks run on main thread</p></li></ul><p>An Agent Skill with the mandatory rules and tested example code for this SDK is available at https://raw.githubusercontent.com/wl-online-payments-direct/sdk-client-android/v5.2.1/skills/onlinepayments-sdk-client-android/SKILL.md AI coding agents should read it before writing code that uses this class.</p></div>
+val sdk = OnlinePaymentsSdk(sessionData, context, configuration)</code></pre><p>The SDK provides three variants for most operations:</p><ul><li><p>Suspend functions: For use with Kotlin coroutines (recommended)</p></li><li><p>Sync functions: Blocking calls that run on the current thread</p></li><li><p>Listener functions: Callback-based for Java compatibility, callbacks run on main thread</p></li></ul><p>An Agent Skill with the mandatory rules and tested example code for this SDK is available at https://raw.githubusercontent.com/wl-online-payments-direct/sdk-client-android/v5.3.0/skills/onlinepayments-sdk-client-android/SKILL.md AI coding agents should read it before writing code that uses this class.</p></div>
                 </li>
             </ul>
         </div>
@@ -479,6 +479,38 @@ val sdk = OnlinePaymentsSdk(sessionData, context, configuration)</code></pre><p>
                                             <th class="colSecond" scope="row"><code><a href=OnlinePaymentsSdk.html#getPublicKeySync()>getPublicKeySync</a>() </code>
                                             </th>
                                             <td class="colLast">Synchronous variant of <a href=OnlinePaymentsSdk.html#getPublicKey()>getPublicKey</a>.</td>
+                                        </tr>
+                                        
+                                        <tr id="i33" class="rowColor">
+                                            <td class="colFirst"><code>final <a href=googlePay/GooglePayComponent.html>GooglePayComponent</a></code>
+                                            </td>
+                                            <th class="colSecond" scope="row"><code><a href=OnlinePaymentsSdk.html#googlePay(ComponentActivity,GooglePayConfig,GooglePayEventListener,GooglePayPaymentSheetCallbacks)>googlePay</a>(<a href=https://developer.android.com/reference/kotlin/androidx/activity/ComponentActivity.html>ComponentActivity</a> activity, <a href=../domain/googlePay/GooglePayConfig.html>GooglePayConfig</a> config, <a href=listeners/GooglePayEventListener.html>GooglePayEventListener</a> listener, <a href=listeners/GooglePayPaymentSheetCallbacks.html>GooglePayPaymentSheetCallbacks</a> callbacks) </code>
+                                            </th>
+                                            <td class="colLast">Creates the Google Pay component for an Activity.</td>
+                                        </tr>
+                                        
+                                        <tr id="i34" class="altColor">
+                                            <td class="colFirst"><code>final <a href=googlePay/GooglePayComponent.html>GooglePayComponent</a></code>
+                                            </td>
+                                            <th class="colSecond" scope="row"><code><a href=OnlinePaymentsSdk.html#googlePay(ComponentActivity,GooglePayConfig,GooglePayEventListener,GooglePayPaymentSheetCallbacks)>googlePay</a>(<a href=https://developer.android.com/reference/kotlin/androidx/activity/ComponentActivity.html>ComponentActivity</a> activity, <a href=../domain/googlePay/GooglePayConfig.html>GooglePayConfig</a> config, <a href=listeners/GooglePayEventListener.html>GooglePayEventListener</a> listener) </code>
+                                            </th>
+                                            <td class="colLast">Creates the Google Pay component for an Activity.</td>
+                                        </tr>
+                                        
+                                        <tr id="i35" class="rowColor">
+                                            <td class="colFirst"><code>final <a href=googlePay/GooglePayComponent.html>GooglePayComponent</a></code>
+                                            </td>
+                                            <th class="colSecond" scope="row"><code><a href=OnlinePaymentsSdk.html#googlePay(Fragment,GooglePayConfig,GooglePayEventListener,GooglePayPaymentSheetCallbacks)>googlePay</a>(<a href=https://developer.android.com/reference/kotlin/androidx/fragment/app/Fragment.html>Fragment</a> fragment, <a href=../domain/googlePay/GooglePayConfig.html>GooglePayConfig</a> config, <a href=listeners/GooglePayEventListener.html>GooglePayEventListener</a> listener, <a href=listeners/GooglePayPaymentSheetCallbacks.html>GooglePayPaymentSheetCallbacks</a> callbacks) </code>
+                                            </th>
+                                            <td class="colLast">Creates the Google Pay component for a Fragment.</td>
+                                        </tr>
+                                        
+                                        <tr id="i36" class="altColor">
+                                            <td class="colFirst"><code>final <a href=googlePay/GooglePayComponent.html>GooglePayComponent</a></code>
+                                            </td>
+                                            <th class="colSecond" scope="row"><code><a href=OnlinePaymentsSdk.html#googlePay(Fragment,GooglePayConfig,GooglePayEventListener,GooglePayPaymentSheetCallbacks)>googlePay</a>(<a href=https://developer.android.com/reference/kotlin/androidx/fragment/app/Fragment.html>Fragment</a> fragment, <a href=../domain/googlePay/GooglePayConfig.html>GooglePayConfig</a> config, <a href=listeners/GooglePayEventListener.html>GooglePayEventListener</a> listener) </code>
+                                            </th>
+                                            <td class="colLast">Creates the Google Pay component for a Fragment.</td>
                                         </tr>
                                         
                                         </tbody>
@@ -1318,12 +1350,148 @@ val encryptedRequest = sdk.encryptTokenRequest(tokenRequest)
                                     <!--   -->
                                 </a>
                                 <ul class=
-                                              "blockListLast"
+                                              "blockList"
                                           >
                                     <li class="blockList">
                                         <h4>getPublicKeySync</h4>
                                         <pre class="methodSignature"> final <a href=../domain/publicKey/PublicKeyResponse.html>PublicKeyResponse</a> <a href=OnlinePaymentsSdk.html#getPublicKeySync()>getPublicKeySync</a>()</pre>
                                         <div class="block"><p>Synchronous variant of <a href=OnlinePaymentsSdk.html#getPublicKey()>getPublicKey</a>.</p><p>Warning: This method blocks the current thread. Use the suspend variant for Kotlin coroutines or the listener variant for callbacks.</p></div>
+                                        
+                                        <!-- TODO missing return annotation -->
+                                    </li>
+                                </ul>
+                                
+                                <a id="googlePay(ComponentActivity,GooglePayConfig,GooglePayEventListener,GooglePayPaymentSheetCallbacks)">
+                                    <!--   -->
+                                </a>
+                                <ul class=
+                                              "blockList"
+                                          >
+                                    <li class="blockList">
+                                        <h4>googlePay</h4>
+                                        <pre class="methodSignature">@<a href=https://kotlinlang.org/api/latest/jvm/stdlib/kotlin.jvm/-jvm-overloads/index.html>JvmOverloads</a>() final <a href=googlePay/GooglePayComponent.html>GooglePayComponent</a> <a href=OnlinePaymentsSdk.html#googlePay(ComponentActivity,GooglePayConfig,GooglePayEventListener,GooglePayPaymentSheetCallbacks)>googlePay</a>(<a href=https://developer.android.com/reference/kotlin/androidx/activity/ComponentActivity.html>ComponentActivity</a> activity, <a href=../domain/googlePay/GooglePayConfig.html>GooglePayConfig</a> config, <a href=listeners/GooglePayEventListener.html>GooglePayEventListener</a> listener, <a href=listeners/GooglePayPaymentSheetCallbacks.html>GooglePayPaymentSheetCallbacks</a> callbacks)</pre>
+                                        <div class="block"><p>Creates the Google Pay component for an Activity.</p><p>Call it once for the Activity, at any time, for example when the session is ready. In Jetpack Compose, create the component for the Activity and call <a href=googlePay/GooglePayComponent.html#mount(ViewGroup,PaymentContextWithAmount)>GooglePayComponent.mount</a> from the screen. When the Activity is recreated while the Google Pay payment sheet is open, create the component again: the result of the payment sheet is sent to the new component. It does not call the network and does not check the configuration; <a href=googlePay/GooglePayComponent.html#mount(ViewGroup,PaymentContextWithAmount)>GooglePayComponent.mount</a> does.</p></div>
+                                        
+                                        <dl>
+                                            <dt><span class="paramLabel">Parameters:</span></dt>
+                                            
+                                            
+                                            <dd><code>activity</code> - The Activity that shows the Google Pay button</dd>
+                                            
+                                            
+                                            
+                                            <dd><code>config</code> - The Google Pay configuration; the component uses a copy</dd>
+                                            
+                                            
+                                            
+                                            <dd><code>listener</code> - Callback invoked on the main thread with the result of the payment</dd>
+                                            
+                                            
+                                            
+                                            <dd><code>callbacks</code> - Optional callbacks of the Google Pay payment sheet, to authorize the payment or update the     payment data while the payment sheet is open</dd>
+                                            
+                                            
+                                        </dl>
+                                        
+                                        <!-- TODO missing return annotation -->
+                                    </li>
+                                </ul>
+                                
+                                <a id="googlePay(ComponentActivity,GooglePayConfig,GooglePayEventListener)">
+                                    <!--   -->
+                                </a>
+                                <ul class=
+                                              "blockList"
+                                          >
+                                    <li class="blockList">
+                                        <h4>googlePay</h4>
+                                        <pre class="methodSignature">@<a href=https://kotlinlang.org/api/latest/jvm/stdlib/kotlin.jvm/-jvm-overloads/index.html>JvmOverloads</a>() final <a href=googlePay/GooglePayComponent.html>GooglePayComponent</a> <a href=OnlinePaymentsSdk.html#googlePay(ComponentActivity,GooglePayConfig,GooglePayEventListener,GooglePayPaymentSheetCallbacks)>googlePay</a>(<a href=https://developer.android.com/reference/kotlin/androidx/activity/ComponentActivity.html>ComponentActivity</a> activity, <a href=../domain/googlePay/GooglePayConfig.html>GooglePayConfig</a> config, <a href=listeners/GooglePayEventListener.html>GooglePayEventListener</a> listener)</pre>
+                                        <div class="block"><p>Creates the Google Pay component for an Activity.</p><p>Call it once for the Activity, at any time, for example when the session is ready. In Jetpack Compose, create the component for the Activity and call <a href=googlePay/GooglePayComponent.html#mount(ViewGroup,PaymentContextWithAmount)>GooglePayComponent.mount</a> from the screen. When the Activity is recreated while the Google Pay payment sheet is open, create the component again: the result of the payment sheet is sent to the new component. It does not call the network and does not check the configuration; <a href=googlePay/GooglePayComponent.html#mount(ViewGroup,PaymentContextWithAmount)>GooglePayComponent.mount</a> does.</p></div>
+                                        
+                                        <dl>
+                                            <dt><span class="paramLabel">Parameters:</span></dt>
+                                            
+                                            
+                                            <dd><code>activity</code> - The Activity that shows the Google Pay button</dd>
+                                            
+                                            
+                                            
+                                            <dd><code>config</code> - The Google Pay configuration; the component uses a copy</dd>
+                                            
+                                            
+                                            
+                                            <dd><code>listener</code> - Callback invoked on the main thread with the result of the payment</dd>
+                                            
+                                            
+                                        </dl>
+                                        
+                                        <!-- TODO missing return annotation -->
+                                    </li>
+                                </ul>
+                                
+                                <a id="googlePay(Fragment,GooglePayConfig,GooglePayEventListener,GooglePayPaymentSheetCallbacks)">
+                                    <!--   -->
+                                </a>
+                                <ul class=
+                                              "blockList"
+                                          >
+                                    <li class="blockList">
+                                        <h4>googlePay</h4>
+                                        <pre class="methodSignature">@<a href=https://kotlinlang.org/api/latest/jvm/stdlib/kotlin.jvm/-jvm-overloads/index.html>JvmOverloads</a>() final <a href=googlePay/GooglePayComponent.html>GooglePayComponent</a> <a href=OnlinePaymentsSdk.html#googlePay(Fragment,GooglePayConfig,GooglePayEventListener,GooglePayPaymentSheetCallbacks)>googlePay</a>(<a href=https://developer.android.com/reference/kotlin/androidx/fragment/app/Fragment.html>Fragment</a> fragment, <a href=../domain/googlePay/GooglePayConfig.html>GooglePayConfig</a> config, <a href=listeners/GooglePayEventListener.html>GooglePayEventListener</a> listener, <a href=listeners/GooglePayPaymentSheetCallbacks.html>GooglePayPaymentSheetCallbacks</a> callbacks)</pre>
+                                        <div class="block"><p>Creates the Google Pay component for a Fragment.</p><p>Call it once for the Fragment, at any time after the Fragment is added to an Activity, for example in <code>onCreate</code> or when the session is ready. When the Fragment is recreated while the Google Pay payment sheet is open, create the component again: the result of the payment sheet is sent to the new component. It does not call the network and does not check the configuration; <a href=googlePay/GooglePayComponent.html#mount(ViewGroup,PaymentContextWithAmount)>GooglePayComponent.mount</a> does.</p></div>
+                                        
+                                        <dl>
+                                            <dt><span class="paramLabel">Parameters:</span></dt>
+                                            
+                                            
+                                            <dd><code>fragment</code> - The Fragment that shows the Google Pay button</dd>
+                                            
+                                            
+                                            
+                                            <dd><code>config</code> - The Google Pay configuration; the component uses a copy</dd>
+                                            
+                                            
+                                            
+                                            <dd><code>listener</code> - Callback invoked on the main thread with the result of the payment</dd>
+                                            
+                                            
+                                            
+                                            <dd><code>callbacks</code> - Optional callbacks of the Google Pay payment sheet, to authorize the payment or update the     payment data while the payment sheet is open</dd>
+                                            
+                                            
+                                        </dl>
+                                        
+                                        <!-- TODO missing return annotation -->
+                                    </li>
+                                </ul>
+                                
+                                <a id="googlePay(Fragment,GooglePayConfig,GooglePayEventListener)">
+                                    <!--   -->
+                                </a>
+                                <ul class=
+                                              "blockListLast"
+                                          >
+                                    <li class="blockList">
+                                        <h4>googlePay</h4>
+                                        <pre class="methodSignature">@<a href=https://kotlinlang.org/api/latest/jvm/stdlib/kotlin.jvm/-jvm-overloads/index.html>JvmOverloads</a>() final <a href=googlePay/GooglePayComponent.html>GooglePayComponent</a> <a href=OnlinePaymentsSdk.html#googlePay(Fragment,GooglePayConfig,GooglePayEventListener,GooglePayPaymentSheetCallbacks)>googlePay</a>(<a href=https://developer.android.com/reference/kotlin/androidx/fragment/app/Fragment.html>Fragment</a> fragment, <a href=../domain/googlePay/GooglePayConfig.html>GooglePayConfig</a> config, <a href=listeners/GooglePayEventListener.html>GooglePayEventListener</a> listener)</pre>
+                                        <div class="block"><p>Creates the Google Pay component for a Fragment.</p><p>Call it once for the Fragment, at any time after the Fragment is added to an Activity, for example in <code>onCreate</code> or when the session is ready. When the Fragment is recreated while the Google Pay payment sheet is open, create the component again: the result of the payment sheet is sent to the new component. It does not call the network and does not check the configuration; <a href=googlePay/GooglePayComponent.html#mount(ViewGroup,PaymentContextWithAmount)>GooglePayComponent.mount</a> does.</p></div>
+                                        
+                                        <dl>
+                                            <dt><span class="paramLabel">Parameters:</span></dt>
+                                            
+                                            
+                                            <dd><code>fragment</code> - The Fragment that shows the Google Pay button</dd>
+                                            
+                                            
+                                            
+                                            <dd><code>config</code> - The Google Pay configuration; the component uses a copy</dd>
+                                            
+                                            
+                                            
+                                            <dd><code>listener</code> - Callback invoked on the main thread with the result of the payment</dd>
+                                            
+                                            
+                                        </dl>
                                         
                                         <!-- TODO missing return annotation -->
                                     </li>

@@ -14,10 +14,26 @@ $dokka.location:com.onlinepayments.sdk.client.android.domain.exceptions/ApiError
 $dokka.location:com.onlinepayments.sdk.client.android.domain.exceptions/CommunicationException.Companion///PointingToDeclaration/com/onlinepayments/sdk/client/android/domain/exceptions/CommunicationException.Companion.html
 $dokka.location:com.onlinepayments.sdk.client.android.domain.exceptions/ConfigurationException.Companion///PointingToDeclaration/com/onlinepayments/sdk/client/android/domain/exceptions/ConfigurationException.Companion.html
 $dokka.location:com.onlinepayments.sdk.client.android.domain.exceptions/EncryptionException.Companion///PointingToDeclaration/com/onlinepayments/sdk/client/android/domain/exceptions/EncryptionException.Companion.html
+$dokka.location:com.onlinepayments.sdk.client.android.domain.exceptions/GooglePayException.Companion///PointingToDeclaration/com/onlinepayments/sdk/client/android/domain/exceptions/GooglePayException.Companion.html
 $dokka.location:com.onlinepayments.sdk.client.android.domain.exceptions/IllegalStateSdkException.Companion///PointingToDeclaration/com/onlinepayments/sdk/client/android/domain/exceptions/IllegalStateSdkException.Companion.html
 $dokka.location:com.onlinepayments.sdk.client.android.domain.exceptions/InvalidArgumentException.Companion///PointingToDeclaration/com/onlinepayments/sdk/client/android/domain/exceptions/InvalidArgumentException.Companion.html
 $dokka.location:com.onlinepayments.sdk.client.android.domain.exceptions/ResponseException.Companion///PointingToDeclaration/com/onlinepayments/sdk/client/android/domain/exceptions/ResponseException.Companion.html
 $dokka.location:com.onlinepayments.sdk.client.android.domain.exceptions/SdkException.Companion///PointingToDeclaration/com/onlinepayments/sdk/client/android/domain/exceptions/SdkException.Companion.html
+$dokka.location:com.onlinepayments.sdk.client.android.domain.googlePay/GooglePayAddress.Companion///PointingToDeclaration/com/onlinepayments/sdk/client/android/domain/googlePay/GooglePayAddress.Companion.html
+$dokka.location:com.onlinepayments.sdk.client.android.domain.googlePay/GooglePayAuthorizationResult.Companion///PointingToDeclaration/com/onlinepayments/sdk/client/android/domain/googlePay/GooglePayAuthorizationResult.Companion.html
+$dokka.location:com.onlinepayments.sdk.client.android.domain.googlePay/GooglePayBillingAddressConfig.Companion///PointingToDeclaration/com/onlinepayments/sdk/client/android/domain/googlePay/GooglePayBillingAddressConfig.Companion.html
+$dokka.location:com.onlinepayments.sdk.client.android.domain.googlePay/GooglePayButtonOptions.Companion///PointingToDeclaration/com/onlinepayments/sdk/client/android/domain/googlePay/GooglePayButtonOptions.Companion.html
+$dokka.location:com.onlinepayments.sdk.client.android.domain.googlePay/GooglePayCardInfo.Companion///PointingToDeclaration/com/onlinepayments/sdk/client/android/domain/googlePay/GooglePayCardInfo.Companion.html
+$dokka.location:com.onlinepayments.sdk.client.android.domain.googlePay/GooglePayCardOptions.Companion///PointingToDeclaration/com/onlinepayments/sdk/client/android/domain/googlePay/GooglePayCardOptions.Companion.html
+$dokka.location:com.onlinepayments.sdk.client.android.domain.googlePay/GooglePayConfig.Companion///PointingToDeclaration/com/onlinepayments/sdk/client/android/domain/googlePay/GooglePayConfig.Companion.html
+$dokka.location:com.onlinepayments.sdk.client.android.domain.googlePay/GooglePayDisplayItem.Companion///PointingToDeclaration/com/onlinepayments/sdk/client/android/domain/googlePay/GooglePayDisplayItem.Companion.html
+$dokka.location:com.onlinepayments.sdk.client.android.domain.googlePay/GooglePayPartialAddress.Companion///PointingToDeclaration/com/onlinepayments/sdk/client/android/domain/googlePay/GooglePayPartialAddress.Companion.html
+$dokka.location:com.onlinepayments.sdk.client.android.domain.googlePay/GooglePayPaymentDataChange.Companion///PointingToDeclaration/com/onlinepayments/sdk/client/android/domain/googlePay/GooglePayPaymentDataChange.Companion.html
+$dokka.location:com.onlinepayments.sdk.client.android.domain.googlePay/GooglePayPaymentDataUpdate.Companion///PointingToDeclaration/com/onlinepayments/sdk/client/android/domain/googlePay/GooglePayPaymentDataUpdate.Companion.html
+$dokka.location:com.onlinepayments.sdk.client.android.domain.googlePay/GooglePayPaymentResult.Companion///PointingToDeclaration/com/onlinepayments/sdk/client/android/domain/googlePay/GooglePayPaymentResult.Companion.html
+$dokka.location:com.onlinepayments.sdk.client.android.domain.googlePay/GooglePaySheetError.Companion///PointingToDeclaration/com/onlinepayments/sdk/client/android/domain/googlePay/GooglePaySheetError.Companion.html
+$dokka.location:com.onlinepayments.sdk.client.android.domain.googlePay/GooglePayShippingConfig.Companion///PointingToDeclaration/com/onlinepayments/sdk/client/android/domain/googlePay/GooglePayShippingConfig.Companion.html
+$dokka.location:com.onlinepayments.sdk.client.android.domain.googlePay/GooglePayShippingOption.Companion///PointingToDeclaration/com/onlinepayments/sdk/client/android/domain/googlePay/GooglePayShippingOption.Companion.html
 $dokka.location:com.onlinepayments.sdk.client.android.domain.iin/CardType.Companion///PointingToDeclaration/com/onlinepayments/sdk/client/android/domain/iin/CardType.Companion.html
 $dokka.location:com.onlinepayments.sdk.client.android.domain.iin/IinDetail.Companion///PointingToDeclaration/com/onlinepayments/sdk/client/android/domain/iin/IinDetail.Companion.html
 $dokka.location:com.onlinepayments.sdk.client.android.domain.iin/IinDetailsRequest.Companion///PointingToDeclaration/com/onlinepayments/sdk/client/android/domain/iin/IinDetailsRequest.Companion.html
@@ -66,6 +82,7 @@ com.onlinepayments.sdk.client.android.domain.card
 com.onlinepayments.sdk.client.android.domain.configuration
 com.onlinepayments.sdk.client.android.domain.currencyConversion
 com.onlinepayments.sdk.client.android.domain.exceptions
+com.onlinepayments.sdk.client.android.domain.googlePay
 com.onlinepayments.sdk.client.android.domain.iin
 com.onlinepayments.sdk.client.android.domain.paymentProduct
 com.onlinepayments.sdk.client.android.domain.paymentProduct.productField
@@ -76,6 +93,7 @@ com.onlinepayments.sdk.client.android.domain.surchargeCalculation
 com.onlinepayments.sdk.client.android.domain.validation
 com.onlinepayments.sdk.client.android.domain.validation.rules
 com.onlinepayments.sdk.client.android.facade
+com.onlinepayments.sdk.client.android.facade.googlePay
 com.onlinepayments.sdk.client.android.facade.listeners
 com.onlinepayments.sdk.client.android.infrastructure.apiModels.paymentProduct.displayHints
 com.onlinepayments.sdk.client.android.infrastructure.interfaces
