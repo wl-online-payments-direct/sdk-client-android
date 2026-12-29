@@ -1,6 +1,6 @@
 ---
 name: onlinepayments-sdk-client-android
-description: Build in-app card checkouts with the Online Payments Android client SDK (Maven artifact com.worldline-solutions:sdk-client-android, package com.onlinepayments.sdk.client.android). Use when Kotlin or Java code initialises OnlinePaymentsSdk from client session data, lists payment products or stored cards (accounts on file), renders payment product fields in an EditText or Compose TextField, detects the card brand (IIN details), validates or masks card input, encrypts a payment or token request, handles the 3-D Secure redirect and the return to the app through a deep link, shows a surcharge or currency conversion offer, or prepares Google Pay.
+description: Build in-app card checkouts with the Online Payments Android client SDK (Maven artifact com.worldline-solutions:sdk-client-android, package com.onlinepayments.sdk.client.android). Use when Kotlin or Java code initialises OnlinePaymentsSdk from client session data, lists payment products or stored cards (accounts on file), renders payment product fields in an EditText or Compose TextField, detects the card brand (IIN details), validates or masks card input, encrypts a payment or token request, handles the 3-D Secure redirect and the return to the app through a deep link, shows a surcharge or currency conversion offer, or integrates Google Pay.
 ---
 
 # Online Payments Android client SDK
@@ -53,7 +53,7 @@ Follow all of these in every integration:
    backend returns. When the backend returns a redirect URL, open that URL exactly as received; do
    not build or change it. When the customer comes back to the app, ask your backend for the status:
    store the order id before opening the URL, and handle the return deep link in the root Activity of
-   the app, also when the link starts the app (see `examples/kotlin/RedirectHandling.kt`). This applies
+   the app, also when the link starts the app (see `examples/kotlin/com/example/checkout/RedirectHandling.kt`). This applies
    to every payment that can return a redirect URL, including Google Pay.
 8. Leave `SdkConfiguration.loggingEnabled` at `false` (the default) and never set it to `true` in a
    release build: it writes the SDK's HTTP requests and responses, including the session id header,
@@ -76,5 +76,6 @@ Follow all of these in every integration:
 9. Handle the backend's response: open the redirect URL or show the result. When the customer
    returns through the deep link (also when it starts the app), ask your backend for the status.
 
-Card tokenization without a payment, and what the SDK does for Google Pay, are described in
+Card tokenization without a payment, and the Google Pay flow (`sdk.googlePay(...)` and `mount`), are
+described in
 [references/flows.md](references/flows.md).

@@ -12,11 +12,10 @@
 
 package com.onlinepayments.sdk.client.android.services
 
-import android.content.Context
 import com.onlinepayments.sdk.client.android.domain.Constants
 import com.onlinepayments.sdk.client.android.domain.PaymentContext
-import com.onlinepayments.sdk.client.android.domain.configuration.SdkConfiguration
 import com.onlinepayments.sdk.client.android.domain.configuration.SessionData
+import com.onlinepayments.sdk.client.android.domain.exceptions.GooglePayException
 import com.onlinepayments.sdk.client.android.domain.exceptions.ResponseException
 import com.onlinepayments.sdk.client.android.domain.paymentProduct.BasicPaymentProduct
 import com.onlinepayments.sdk.client.android.domain.paymentProduct.BasicPaymentProducts
@@ -25,17 +24,16 @@ import com.onlinepayments.sdk.client.android.domain.paymentProduct.PaymentProduc
 import com.onlinepayments.sdk.client.android.infrastructure.interfaces.IApiClient
 import com.onlinepayments.sdk.client.android.infrastructure.interfaces.ICacheManager
 import com.onlinepayments.sdk.client.android.infrastructure.interfaces.IPaymentProductFactory
-import com.onlinepayments.sdk.client.android.infrastructure.utils.GooglePayUtil
 import com.onlinepayments.sdk.client.android.infrastructure.utils.SupportedProductsUtil
+import com.onlinepayments.sdk.client.android.services.interfaces.IGooglePayService
 import com.onlinepayments.sdk.client.android.services.interfaces.IPaymentProductService
 
 internal class PaymentProductService(
     private val apiClient: IApiClient,
-    private val context: Context,
     private val sessionData: SessionData,
-    private val configuration: SdkConfiguration?,
     private val cacheManager: ICacheManager,
-    private val paymentProductFactory: IPaymentProductFactory
+    private val paymentProductFactory: IPaymentProductFactory,
+    private val googlePayService: IGooglePayService
 ) : IPaymentProductService {
 
     override suspend fun getBasicPaymentProducts(
@@ -70,7 +68,8 @@ internal class PaymentProductService(
 
     override suspend fun getPaymentProduct(
         productId: Int,
-        paymentContext: PaymentContext
+        paymentContext: PaymentContext,
+        checkAvailability: Boolean
     ): PaymentProduct {
         if (!SupportedProductsUtil.isSupportedInSdk(productId)) {
             throw404(productId)
@@ -81,20 +80,21 @@ internal class PaymentProductService(
             context = paymentContext
         )
 
-        return cacheManager.getOrFetch(cacheKey) {
+        val paymentProduct = cacheManager.getOrFetch(cacheKey) {
             val response = apiClient.getPaymentProduct(
                 sessionData.customerId,
                 productId.toString(),
                 paymentContext.toMap()
             )
 
-            val paymentProduct = paymentProductFactory.createPaymentProduct(response)
-            if (!this.isProductSupported(paymentProduct)) {
-                throw404(productId)
-            }
-
-            paymentProduct
+            paymentProductFactory.createPaymentProduct(response)
         }
+
+        if (checkAvailability && !this.isProductSupported(paymentProduct)) {
+            throw404(productId)
+        }
+
+        return paymentProduct
     }
 
     override suspend fun getPaymentProductNetworks(
@@ -125,16 +125,25 @@ internal class PaymentProductService(
         )
     }
 
-    private fun filterUnsupportedProducts(products: MutableList<BasicPaymentProduct>) {
-        products.removeAll { product -> !isProductSupported(product) }
+    private suspend fun filterUnsupportedProducts(products: MutableList<BasicPaymentProduct>) {
+        val unsupportedProducts = products.filter { product -> !isProductSupported(product) }
+
+        products.removeAll(unsupportedProducts)
     }
 
-    private fun isProductSupported(product: BasicPaymentProduct): Boolean {
-        return SupportedProductsUtil.isSupportedInSdk(product.id!!)
-                || (product.id == Constants.PAYMENT_PRODUCT_ID_GOOGLEPAY && GooglePayUtil.isGooglePayAllowed(
-            this.context,
-            this.configuration?.environmentIsProduction ?: false,
-            product
-        ))
+    private suspend fun isProductSupported(product: BasicPaymentProduct): Boolean {
+        return SupportedProductsUtil.isSupportedInSdk(product.id!!) &&
+            (product.id != Constants.PAYMENT_PRODUCT_ID_GOOGLEPAY || isGooglePayReady(product))
+    }
+
+    /**
+     * A timeout or an error of Google Pay hides Google Pay, it does not fail the whole list of products.
+     */
+    private suspend fun isGooglePayReady(product: BasicPaymentProduct): Boolean {
+        return try {
+            googlePayService.isReadyToPay(product.paymentProduct320SpecificData)
+        } catch (_: GooglePayException) {
+            false
+        }
     }
 }

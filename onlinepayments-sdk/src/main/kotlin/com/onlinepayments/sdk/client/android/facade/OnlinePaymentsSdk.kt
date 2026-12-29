@@ -13,6 +13,8 @@
 package com.onlinepayments.sdk.client.android.facade
 
 import android.content.Context
+import androidx.activity.ComponentActivity
+import androidx.fragment.app.Fragment
 import com.onlinepayments.sdk.client.android.domain.AmountOfMoney
 import com.onlinepayments.sdk.client.android.domain.PaymentContext
 import com.onlinepayments.sdk.client.android.domain.PaymentContextWithAmount
@@ -23,7 +25,9 @@ import com.onlinepayments.sdk.client.android.domain.configuration.SessionData
 import com.onlinepayments.sdk.client.android.domain.currencyConversion.CurrencyConversionResponse
 import com.onlinepayments.sdk.client.android.domain.exceptions.CommunicationException
 import com.onlinepayments.sdk.client.android.domain.exceptions.EncryptionException
+import com.onlinepayments.sdk.client.android.domain.exceptions.IllegalStateSdkException
 import com.onlinepayments.sdk.client.android.domain.exceptions.ResponseException
+import com.onlinepayments.sdk.client.android.domain.googlePay.GooglePayConfig
 import com.onlinepayments.sdk.client.android.domain.iin.IinDetailsResponse
 import com.onlinepayments.sdk.client.android.domain.paymentProduct.BasicPaymentProducts
 import com.onlinepayments.sdk.client.android.domain.paymentProduct.PaymentProduct
@@ -33,11 +37,15 @@ import com.onlinepayments.sdk.client.android.domain.paymentRequest.EncryptedRequ
 import com.onlinepayments.sdk.client.android.domain.paymentRequest.PaymentRequest
 import com.onlinepayments.sdk.client.android.domain.publicKey.PublicKeyResponse
 import com.onlinepayments.sdk.client.android.domain.surchargeCalculation.SurchargeCalculationResponse
+import com.onlinepayments.sdk.client.android.facade.googlePay.GooglePayComponent
+import com.onlinepayments.sdk.client.android.facade.googlePay.GooglePayComponentOwner
 import com.onlinepayments.sdk.client.android.facade.helpers.ServiceCallWrapper
 import com.onlinepayments.sdk.client.android.facade.helpers.SessionDataNormalizer
 import com.onlinepayments.sdk.client.android.facade.helpers.SessionDataValidator
 import com.onlinepayments.sdk.client.android.facade.listeners.BasicPaymentProductsResponseListener
 import com.onlinepayments.sdk.client.android.facade.listeners.CurrencyConversionResponseListener
+import com.onlinepayments.sdk.client.android.facade.listeners.GooglePayEventListener
+import com.onlinepayments.sdk.client.android.facade.listeners.GooglePayPaymentSheetCallbacks
 import com.onlinepayments.sdk.client.android.facade.listeners.IinLookupResponseListener
 import com.onlinepayments.sdk.client.android.facade.listeners.PaymentProductNetworkResponseListener
 import com.onlinepayments.sdk.client.android.facade.listeners.PaymentProductResponseListener
@@ -99,7 +107,7 @@ import kotlinx.coroutines.runBlocking
  * ## Working with AI agents
  *
  * An Agent Skill with the mandatory rules and tested example code for this SDK is available at
- * https://raw.githubusercontent.com/wl-online-payments-direct/sdk-client-android/v5.2.1/skills/onlinepayments-sdk-client-android/SKILL.md
+ * https://raw.githubusercontent.com/wl-online-payments-direct/sdk-client-android/v5.3.0/skills/onlinepayments-sdk-client-android/SKILL.md
  * AI coding agents should read it before writing code that uses this class.
  *
  * @see SessionData
@@ -907,6 +915,91 @@ class OnlinePaymentsSdk {
         serviceCallWrapper.wrap(listener, "getPublicKey") {
             encryptionService.getPublicKey()
         }
+    }
+
+    /**
+     * Creates the Google Pay component for an Activity.
+     *
+     * Call it once for the Activity, at any time, for example when the session is ready. In Jetpack Compose, create
+     * the component for the Activity and call [GooglePayComponent.mount] from the screen. When the Activity is
+     * recreated while the Google Pay payment sheet is open, create the component again: the result of the payment
+     * sheet is sent to the new component. It does not call the network and does not check the configuration;
+     * [GooglePayComponent.mount] does.
+     *
+     * @param activity The Activity that shows the Google Pay button
+     * @param config The Google Pay configuration; the component uses a copy
+     * @param listener Callback invoked on the main thread with the result of the payment
+     * @param callbacks Optional callbacks of the Google Pay payment sheet, to authorize the payment or update the
+     *                  payment data while the payment sheet is open
+     *
+     * @return GooglePayComponent to show the Google Pay button with [GooglePayComponent.mount]
+     *
+     * @see GooglePayComponent
+     */
+    @JvmOverloads
+    fun googlePay(
+        activity: ComponentActivity,
+        config: GooglePayConfig,
+        listener: GooglePayEventListener,
+        callbacks: GooglePayPaymentSheetCallbacks? = null
+    ): GooglePayComponent {
+        val owner = GooglePayComponentOwner(activity.activityResultRegistry, activity, activity)
+
+        return createGooglePayComponent(owner, config, listener, callbacks)
+    }
+
+    /**
+     * Creates the Google Pay component for a Fragment.
+     *
+     * Call it once for the Fragment, at any time after the Fragment is added to an Activity, for example in `onCreate`
+     * or when the session is ready. When the Fragment is recreated while the Google Pay payment sheet is open, create
+     * the component again: the result of the payment sheet is sent to the new component. It does not call the network
+     * and does not check the configuration; [GooglePayComponent.mount] does.
+     *
+     * @param fragment The Fragment that shows the Google Pay button
+     * @param config The Google Pay configuration; the component uses a copy
+     * @param listener Callback invoked on the main thread with the result of the payment
+     * @param callbacks Optional callbacks of the Google Pay payment sheet, to authorize the payment or update the
+     *                  payment data while the payment sheet is open
+     *
+     * @return GooglePayComponent to show the Google Pay button with [GooglePayComponent.mount]
+     *
+     * @throws IllegalStateSdkException if the Fragment is not added to an Activity
+     *
+     * @see GooglePayComponent
+     */
+    @JvmOverloads
+    fun googlePay(
+        fragment: Fragment,
+        config: GooglePayConfig,
+        listener: GooglePayEventListener,
+        callbacks: GooglePayPaymentSheetCallbacks? = null
+    ): GooglePayComponent {
+        val activity = fragment.activity
+            ?: throw IllegalStateSdkException(
+                "The Google Pay component must be created after the Fragment is added to an Activity, for example " +
+                    "in onCreate."
+            )
+        val owner = GooglePayComponentOwner(activity.activityResultRegistry, fragment, fragment)
+
+        return createGooglePayComponent(owner, config, listener, callbacks)
+    }
+
+    private fun createGooglePayComponent(
+        owner: GooglePayComponentOwner,
+        config: GooglePayConfig,
+        listener: GooglePayEventListener,
+        callbacks: GooglePayPaymentSheetCallbacks?
+    ): GooglePayComponent {
+        return GooglePayComponent(
+            owner = owner,
+            config = config,
+            listener = listener,
+            callbacks = callbacks,
+            serviceFactory = serviceFactory,
+            serviceCallWrapper = serviceCallWrapper,
+            mainDispatcher = mainDispatcher
+        )
     }
 
     companion object {

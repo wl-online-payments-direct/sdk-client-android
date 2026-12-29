@@ -17,20 +17,51 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static java.util.Objects.requireNonNull;
+
+import androidx.annotation.NonNull;
 
 import com.onlinepayments.sdk.client.android.domain.AmountOfMoney;
 import com.onlinepayments.sdk.client.android.domain.PaymentContext;
 import com.onlinepayments.sdk.client.android.domain.configuration.SdkConfiguration;
 import com.onlinepayments.sdk.client.android.domain.configuration.SessionData;
+import com.onlinepayments.sdk.client.android.domain.exceptions.GooglePayException;
+import com.onlinepayments.sdk.client.android.domain.exceptions.SdkException;
+import com.onlinepayments.sdk.client.android.domain.exceptions.SdkExceptionType;
+import com.onlinepayments.sdk.client.android.domain.googlePay.GooglePayAddressFormat;
+import com.onlinepayments.sdk.client.android.domain.googlePay.GooglePayAuthorizationResult;
+import com.onlinepayments.sdk.client.android.domain.googlePay.GooglePayBillingAddressConfig;
+import com.onlinepayments.sdk.client.android.domain.googlePay.GooglePayButtonOptions;
+import com.onlinepayments.sdk.client.android.domain.googlePay.GooglePayButtonSize;
+import com.onlinepayments.sdk.client.android.domain.googlePay.GooglePayButtonTheme;
+import com.onlinepayments.sdk.client.android.domain.googlePay.GooglePayButtonType;
+import com.onlinepayments.sdk.client.android.domain.googlePay.GooglePayCardOptions;
+import com.onlinepayments.sdk.client.android.domain.googlePay.GooglePayCheckoutOption;
+import com.onlinepayments.sdk.client.android.domain.googlePay.GooglePayConfig;
+import com.onlinepayments.sdk.client.android.domain.googlePay.GooglePayDisplayItem;
+import com.onlinepayments.sdk.client.android.domain.googlePay.GooglePayDisplayItemStatus;
+import com.onlinepayments.sdk.client.android.domain.googlePay.GooglePayDisplayItemType;
+import com.onlinepayments.sdk.client.android.domain.googlePay.GooglePayPaymentDataUpdate;
+import com.onlinepayments.sdk.client.android.domain.googlePay.GooglePayPaymentResult;
+import com.onlinepayments.sdk.client.android.domain.googlePay.GooglePayShippingConfig;
+import com.onlinepayments.sdk.client.android.domain.googlePay.GooglePayShippingOption;
+import com.onlinepayments.sdk.client.android.domain.googlePay.GooglePaySheetError;
+import com.onlinepayments.sdk.client.android.domain.googlePay.GooglePaySheetErrorReason;
+import com.onlinepayments.sdk.client.android.domain.googlePay.GooglePayTotalStatus;
 import com.onlinepayments.sdk.client.android.domain.paymentProduct.PaymentProduct;
 import com.onlinepayments.sdk.client.android.domain.paymentRequest.CreditCardTokenRequest;
 import com.onlinepayments.sdk.client.android.domain.paymentRequest.PaymentRequest;
+import com.onlinepayments.sdk.client.android.facade.listeners.GooglePayEventListener;
+import com.onlinepayments.sdk.client.android.facade.listeners.GooglePayPaymentSheetCallbacks;
 import com.onlinepayments.sdk.client.android.infrastructure.apiModels.paymentProduct.PaymentProductDto;
 import com.onlinepayments.sdk.client.android.infrastructure.factories.PaymentProductFactory;
 import com.onlinepayments.sdk.client.android.testUtil.GsonHelperJava;
 
 import org.junit.Test;
 
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.Map;
 
 /**
@@ -282,5 +313,161 @@ public class PublicDataClassesJavaTest {
         paymentRequest.setTokenize(true);
 
         assertTrue(paymentRequest.getTokenize());
+    }
+
+    @Test
+    public void testGooglePayConfigConstructionWithRequiredValues() {
+        GooglePayConfig config = new GooglePayConfig("MyPSPID", "My Shop");
+
+        assertEquals("MyPSPID", config.getPspid());
+        assertEquals("My Shop", config.getMerchantName());
+        assertNull(config.getAcquirerCountryCode());
+        assertNull(config.getEmailRequired());
+        assertNull(config.getCards());
+        assertNull(config.getShipping());
+    }
+
+    @Test
+    public void testGooglePayConfigSetters() {
+        GooglePayCardOptions cards = new GooglePayCardOptions();
+        cards.setAllowsPrepaid(false);
+        cards.setAllowedIssuerCountryCodes(Arrays.asList("BE", "NL"));
+
+        GooglePayShippingConfig shipping = new GooglePayShippingConfig();
+        shipping.setAllowedCountryCodes(Collections.singletonList("BE"));
+        shipping.setPhoneNumberRequired(true);
+        shipping.setOptions(Collections.singletonList(new GooglePayShippingOption("standard", "Standard")));
+        shipping.setDefaultSelectedOptionId("standard");
+
+        GooglePayBillingAddressConfig billingAddress = new GooglePayBillingAddressConfig();
+        billingAddress.setFormat(GooglePayAddressFormat.FULL);
+
+        GooglePayConfig config = new GooglePayConfig("MyPSPID", "My Shop");
+        config.setAcquirerCountryCode("BE");
+        config.setCheckoutOption(GooglePayCheckoutOption.COMPLETE_IMMEDIATE_PURCHASE);
+        config.setCards(cards);
+        config.setEmailRequired(true);
+        config.setShipping(shipping);
+        config.setBillingAddress(billingAddress);
+        config.setDisplayItems(
+            Collections.singletonList(new GooglePayDisplayItem("Subtotal", GooglePayDisplayItemType.SUBTOTAL, 1298L))
+        );
+        config.setTotalLabel("Total");
+        config.setTotalStatus(GooglePayTotalStatus.FINAL);
+
+        assertEquals("BE", config.getAcquirerCountryCode());
+        assertEquals(GooglePayCheckoutOption.COMPLETE_IMMEDIATE_PURCHASE, config.getCheckoutOption());
+        assertEquals(Boolean.FALSE, requireNonNull(config.getCards()).getAllowsPrepaid());
+        assertEquals(Arrays.asList("BE", "NL"), requireNonNull(config.getCards()).getAllowedIssuerCountryCodes());
+        assertEquals(Boolean.TRUE, config.getEmailRequired());
+        assertEquals(Boolean.TRUE, requireNonNull(config.getShipping()).getPhoneNumberRequired());
+        assertEquals("standard", requireNonNull(requireNonNull(config.getShipping()).getOptions()).get(0).getId());
+        assertNull(requireNonNull(requireNonNull(config.getShipping()).getOptions()).get(0).getDescription());
+        assertEquals(GooglePayAddressFormat.FULL, requireNonNull(config.getBillingAddress()).getFormat());
+        assertEquals(1298L, requireNonNull(config.getDisplayItems()).get(0).getAmount());
+        assertEquals("Total", config.getTotalLabel());
+        assertEquals(GooglePayTotalStatus.FINAL, config.getTotalStatus());
+    }
+
+    @Test
+    public void testGooglePayButtonOptionsConstruction() {
+        GooglePayButtonOptions options = new GooglePayButtonOptions();
+        options.setType(GooglePayButtonType.BUY);
+        options.setTheme(GooglePayButtonTheme.LIGHT);
+        options.setCornerRadius(8);
+        options.setSize(GooglePayButtonSize.MATCH_PARENT);
+
+        assertEquals(GooglePayButtonType.BUY, options.getType());
+        assertEquals(GooglePayButtonTheme.LIGHT, options.getTheme());
+        assertEquals(Integer.valueOf(8), options.getCornerRadius());
+        assertEquals(GooglePayButtonSize.MATCH_PARENT, options.getSize());
+    }
+
+    @Test
+    public void testGooglePayDisplayItemPending() {
+        GooglePayDisplayItem item = new GooglePayDisplayItem("Shipping", GooglePayDisplayItemType.SHIPPING_OPTION, 500L);
+
+        assertNull(item.getStatus());
+
+        item.setStatus(GooglePayDisplayItemStatus.PENDING);
+
+        assertEquals(GooglePayDisplayItemStatus.PENDING, item.getStatus());
+    }
+
+    @Test
+    public void testGooglePayPaymentSheetCallbacksSetters() {
+        GooglePayPaymentSheetCallbacks callbacks = new GooglePayPaymentSheetCallbacks();
+        callbacks.setOnPaymentAuthorized(
+            (payment, completion) -> completion.complete(GooglePayAuthorizationResult.success())
+        );
+        callbacks.setOnPaymentDataChanged(
+            (change, completion) -> completion.complete(new GooglePayPaymentDataUpdate())
+        );
+
+        assertNotNull(callbacks.getOnPaymentAuthorized());
+        assertNotNull(callbacks.getOnPaymentDataChanged());
+    }
+
+    @Test
+    public void testGooglePayPaymentDataUpdateConstruction() {
+        GooglePayPaymentDataUpdate update = new GooglePayPaymentDataUpdate();
+        update.setTotal(1797L);
+        update.setShippingOptions(
+            Collections.singletonList(new GooglePayShippingOption("express", "Express", "Tomorrow"))
+        );
+        update.setError(
+            new GooglePaySheetError(GooglePaySheetErrorReason.SHIPPING_ADDRESS_UNSERVICEABLE, "We do not deliver there.")
+        );
+
+        assertEquals(Long.valueOf(1797L), update.getTotal());
+        assertNull(update.getTotalStatus());
+        assertEquals("Tomorrow", requireNonNull(update.getShippingOptions()).get(0).getDescription());
+        assertEquals(GooglePaySheetErrorReason.SHIPPING_ADDRESS_UNSERVICEABLE, requireNonNull(update.getError()).getReason());
+    }
+
+    @Test
+    public void testGooglePayAuthorizationResultFactories() {
+        GooglePayAuthorizationResult success = GooglePayAuthorizationResult.success();
+        GooglePayAuthorizationResult failure = GooglePayAuthorizationResult.failure("We do not deliver there.");
+        GooglePayAuthorizationResult failureWithReason = GooglePayAuthorizationResult.failure(
+            "We do not deliver there.",
+            GooglePaySheetErrorReason.SHIPPING_ADDRESS_UNSERVICEABLE
+        );
+
+        assertTrue(success.getSuccess());
+        assertFalse(failure.getSuccess());
+        assertEquals("We do not deliver there.", failure.getMessage());
+        assertNull(failure.getReason());
+        assertEquals(GooglePaySheetErrorReason.SHIPPING_ADDRESS_UNSERVICEABLE, failureWithReason.getReason());
+    }
+
+    @Test
+    public void testGooglePayExceptionConstruction() {
+        Map<String, Object> metadata = new HashMap<>();
+        metadata.put("reason", "DEVELOPER_ERROR");
+        metadata.put("statusCode", 10);
+
+        GooglePayException exception = new GooglePayException("Google Pay error", metadata);
+
+        assertEquals(SdkExceptionType.GOOGLE_PAY_EXCEPTION, exception.getCode());
+        assertEquals("DEVELOPER_ERROR", requireNonNull(exception.getMetadata()).get("reason"));
+        assertNull(exception.getCause());
+    }
+
+    @Test
+    public void testGooglePayEventListenerWithoutOnPaymentCancel() {
+        GooglePayEventListener listener = new GooglePayEventListener() {
+            @Override
+            public void onPaymentSuccess(@NonNull GooglePayPaymentResult result) {
+            }
+
+            @Override
+            public void onPaymentError(@NonNull SdkException exception) {
+            }
+        };
+
+        listener.onPaymentCancel();
+
+        assertNotNull(listener);
     }
 }

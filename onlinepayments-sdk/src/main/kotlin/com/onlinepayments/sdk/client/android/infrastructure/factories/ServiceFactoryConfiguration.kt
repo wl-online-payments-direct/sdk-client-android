@@ -17,9 +17,11 @@ import com.onlinepayments.sdk.client.android.domain.configuration.SdkConfigurati
 import com.onlinepayments.sdk.client.android.domain.configuration.SessionData
 import com.onlinepayments.sdk.client.android.infrastructure.interfaces.IApiClient
 import com.onlinepayments.sdk.client.android.infrastructure.interfaces.IApiLogger
+import com.onlinepayments.sdk.client.android.infrastructure.interfaces.IGooglePayClient
 import com.onlinepayments.sdk.client.android.infrastructure.interfaces.IPaymentProductFactory
 import com.onlinepayments.sdk.client.android.services.interfaces.IClientService
 import com.onlinepayments.sdk.client.android.services.interfaces.IEncryptionService
+import com.onlinepayments.sdk.client.android.services.interfaces.IGooglePayService
 import com.onlinepayments.sdk.client.android.services.interfaces.IPaymentProductService
 
 internal data class ServiceFactoryConfiguration(
@@ -31,5 +33,7 @@ internal data class ServiceFactoryConfiguration(
     val encryptionService: IEncryptionService? = null,
     val paymentProductService: IPaymentProductService? = null,
     val paymentProductFactory: IPaymentProductFactory? = null,
-    val clientService: IClientService? = null
+    val clientService: IClientService? = null,
+    val googlePayClient: IGooglePayClient? = null,
+    val googlePayService: IGooglePayService? = null
 )

@@ -14,18 +14,18 @@ The library needs `minSdk` 23 or higher and is compiled with `compileSdk` 35. It
 declares the `INTERNET` and `ACCESS_NETWORK_STATE` permissions, and it ships its own R8/ProGuard
 rules, so you add neither.
 
-The SDK declares its own dependencies (coroutines, Retrofit, Gson, OkHttp, Google Play services
-Wallet) as `implementation`, so they are **not** on your compile classpath. The examples also use
-these libraries. Add them to your app when you use that code:
+The SDK brings `androidx.activity` and `androidx.fragment` as `api` dependencies (its Google Pay
+component takes a `ComponentActivity` or a `Fragment`). Its other dependencies (coroutines, Retrofit,
+Gson, OkHttp, Google Play services Wallet) are `implementation`, so they are **not** on your compile
+classpath. The examples also use some of these libraries. Add them to your app when you use that
+code:
 
 - `org.jetbrains.kotlinx:kotlinx-coroutines-android`: `launch` and the other coroutine builders
   (Kotlin code).
 - `androidx.lifecycle:lifecycle-runtime-ktx`: `lifecycleScope`.
-- `androidx.activity:activity` (or `activity-ktx`): `ComponentActivity` and the Activity Result API.
-  The Activity Result API needs `androidx.fragment:fragment` 1.3.0 or newer; Play services bring an
-  older one, so add it unless your app already uses AppCompat or Compose.
-- `com.google.android.gms:play-services-wallet`: the Google Pay payment sheet. The SDK does not show
-  it (see [flows.md](flows.md#google-pay)).
+
+Google Pay needs no dependency of your own: the SDK shows the Google Pay button and the payment sheet
+(see [flows.md](flows.md#google-pay)).
 
 The examples are compiled with these versions. Use them, or newer ones, and do not go below them:
 
@@ -33,9 +33,6 @@ The examples are compiled with these versions. Use them, or newer ones, and do n
 dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
-    implementation("androidx.activity:activity:1.10.1")
-    implementation("androidx.fragment:fragment:1.8.5")
-    implementation("com.google.android.gms:play-services-wallet:19.5.0")
 }
 ```
 
@@ -137,8 +134,8 @@ you only forward it.
 
 ## Your backend
 
-The examples call your own backend through the functions in `examples/kotlin/MerchantBackend.kt`
-(Java: `examples/java/MerchantBackend.java`). The URL, paths and response shapes are placeholders;
+The examples call your own backend through the functions in `examples/kotlin/com/example/checkout/MerchantBackend.kt`
+(Java: `examples/java/com/example/checkoutjava/MerchantBackend.java`). The URL, paths and response shapes are placeholders;
 the SDK does not call them. The same file also has `submitEncryptedToken` (tokenization).
 
 Your backend:
@@ -235,6 +232,14 @@ suspend fun submitEncryptedPayment(
     return postJson("/api/checkout/payment", body).toPaymentResponse()
 }
 
+/** Your backend creates the payment (Create Payment) with the Google Pay token as it was received. */
+suspend fun submitGooglePayToken(orderId: String, encryptedPaymentData: String): MerchantPaymentResponse {
+    val body = JSONObject()
+        .put("orderId", orderId)
+        .put("encryptedPaymentData", encryptedPaymentData)
+    return postJson("/api/checkout/google-pay", body).toPaymentResponse()
+}
+
 /** Your backend reads the payment status, for example after the customer returned from 3-D Secure. */
 suspend fun fetchPaymentStatus(orderId: String): MerchantPaymentResponse =
     postJson("/api/checkout/status", JSONObject().put("orderId", orderId)).toPaymentResponse()
@@ -279,6 +284,6 @@ The customer returns to the app through the `returnUrl` your backend sent in Cre
 </activity>
 ```
 
-- `RETURN_URL_PREFIX` in `examples/kotlin/RedirectHandling.kt` must match the scheme and host.
+- `RETURN_URL_PREFIX` in `examples/kotlin/com/example/checkout/RedirectHandling.kt` must match the scheme and host.
 - The Activity handles the link in `onCreate` (the system stopped the app, and the link starts it) and
   in `onNewIntent` (the app is running). See [flows.md](flows.md#10-handle-the-result).

@@ -59,6 +59,7 @@ import com.onlinepayments.sdk.client.android.facade.listeners.PublicKeyResponseL
 import com.onlinepayments.sdk.client.android.facade.listeners.SurchargeCalculationResponseListener;
 import com.onlinepayments.sdk.client.android.infrastructure.providers.LoggerProvider;
 import com.onlinepayments.sdk.client.android.infrastructure.utils.Logger;
+import com.onlinepayments.sdk.client.android.testUtil.GooglePayTestHelper;
 import com.onlinepayments.sdk.client.android.testUtil.GsonHelperJava;
 import com.onlinepayments.sdk.client.android.testUtil.TestDates;
 
@@ -98,12 +99,14 @@ public class OnlinePaymentsSdkListenersJavaTest {
         LoggerProvider.INSTANCE.setLogger(mockLogger);
 
         OnlinePaymentsSdk.Companion.setMainDispatcher(testDispatcher);
+        GooglePayTestHelper.mockGooglePay(true);
     }
 
     @After
     public void tearDown() throws Exception {
         mockWebServer.shutdown();
         LoggerProvider.INSTANCE.reset();
+        GooglePayTestHelper.unmockGooglePay();
     }
 
     @Test

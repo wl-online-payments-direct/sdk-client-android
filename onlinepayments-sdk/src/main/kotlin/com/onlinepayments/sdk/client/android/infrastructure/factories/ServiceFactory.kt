@@ -12,8 +12,11 @@
 
 package com.onlinepayments.sdk.client.android.infrastructure.factories
 
+import com.onlinepayments.sdk.client.android.infrastructure.googlePay.GooglePayClient
+import com.onlinepayments.sdk.client.android.infrastructure.googlePay.GooglePayService
 import com.onlinepayments.sdk.client.android.infrastructure.interfaces.IApiClient
 import com.onlinepayments.sdk.client.android.infrastructure.interfaces.ICacheManager
+import com.onlinepayments.sdk.client.android.infrastructure.interfaces.IGooglePayClient
 import com.onlinepayments.sdk.client.android.infrastructure.interfaces.IPaymentProductFactory
 import com.onlinepayments.sdk.client.android.infrastructure.interfaces.IServiceFactory
 import com.onlinepayments.sdk.client.android.infrastructure.utils.CacheManager
@@ -22,6 +25,7 @@ import com.onlinepayments.sdk.client.android.services.EncryptionService
 import com.onlinepayments.sdk.client.android.services.PaymentProductService
 import com.onlinepayments.sdk.client.android.services.interfaces.IClientService
 import com.onlinepayments.sdk.client.android.services.interfaces.IEncryptionService
+import com.onlinepayments.sdk.client.android.services.interfaces.IGooglePayService
 import com.onlinepayments.sdk.client.android.services.interfaces.IPaymentProductService
 
 /**
@@ -64,14 +68,27 @@ internal class ServiceFactory internal constructor(
         )
     }
 
+    private val googlePayClient: IGooglePayClient by lazy {
+        props.googlePayClient ?: GooglePayClient(
+            context = props.context,
+            isProduction = props.configuration?.environmentIsProduction ?: false
+        )
+    }
+
+    override val googlePayService: IGooglePayService by lazy {
+        props.googlePayService ?: GooglePayService(
+            googlePayClient = googlePayClient,
+            cacheManager = cacheManager
+        )
+    }
+
     override val paymentProductService: IPaymentProductService by lazy {
         props.paymentProductService ?: PaymentProductService(
             apiClient = apiClient,
-            context = props.context,
             sessionData = props.sessionData,
-            configuration = props.configuration,
             cacheManager = cacheManager,
-            paymentProductFactory = paymentProductFactory
+            paymentProductFactory = paymentProductFactory,
+            googlePayService = googlePayService
         )
     }
 }

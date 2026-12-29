@@ -2,7 +2,7 @@
 
 Every code block below is copied from a file in `../examples/kotlin/`. The Java version of the same
 steps is in [java.md](java.md). The examples call your backend through the functions in
-`examples/kotlin/MerchantBackend.kt`; see [android.md](android.md#your-backend) for that contract.
+`examples/kotlin/com/example/checkout/MerchantBackend.kt`; see [android.md](android.md#your-backend) for that contract.
 
 The examples are plain functions and classes, not screens. Call the `suspend` functions from a
 coroutine that follows your screen's lifecycle, for example `lifecycleScope.launch { ... }` or a
@@ -79,8 +79,8 @@ not sort the products. A product's `logo` is a partial path; build the full URL 
 
 <!-- region: list-payment-products -->
 ```kotlin
-// Google Pay (320) is returned by the SDK when the device can pay with it, but the payment sheet
-// is your code (see the Google Pay section). Leave it out when your app does not implement it.
+// Google Pay (320) is returned by the SDK when the device can pay with it (see the Google Pay
+// section). Leave it out when your app does not implement it.
 const val GOOGLE_PAY_PAYMENT_PRODUCT_ID = 320
 
 // product.logo is a partial path: build the full URL with the assetUrl of the session data.
@@ -727,157 +727,160 @@ suspend fun storeCard(
 
 ## Google Pay
 
-The SDK has no Google Pay payment flow: it does not show the payment sheet. It only:
+The SDK shows the Google Pay button and handles the Google Pay payment sheet. You create a
+`GooglePayComponent` with `sdk.googlePay(activity or fragment, config, listener, callbacks)` and show
+the button with `mount(container, paymentContext)`:
 
-- lists Google Pay (product 320) in `getBasicPaymentProducts` when `IsReadyToPay` says the device can
-  pay with it (it uses `SdkConfiguration.environmentIsProduction` to choose the Google TEST or
-  PRODUCTION environment: set it to `true` in release builds);
-- returns the gateway and the card networks in `paymentProduct320SpecificData` for the payment sheet
-  request.
+- `sdk.googlePay(...)` does not call the network. Call it once for the Activity or Fragment, at any
+  time (for example when the session is ready). A Fragment must be added to an Activity. When the
+  Activity is recreated while the payment sheet is open, create the component again: the result goes
+  to the new component. The result and the callbacks go to the component whose button opened the
+  payment sheet.
+- `mount` takes a `PaymentContextWithAmount` (the real order values). It checks that the customer can
+  pay with Google Pay and the configuration, then shows Google's `PayButton` in the container. When it
+  cannot, the error goes to `onPaymentError`: a `GooglePayException` with `exception.reason`
+  `NOT_AVAILABLE` when Google Pay is not available, `TIMEOUT` or `AVAILABILITY_CHECK_FAILED` when Google could not
+  tell, or a `ConfigurationException`. Call `mount`
+  again when the amount changes; `unmount()` removes the button and can be called at any time.
+- The Google environment follows `SdkConfiguration.environmentIsProduction`: set it to `true` in
+  release builds.
+- `GooglePayEventListener` is called on the main thread: `onPaymentSuccess(result)`,
+  `onPaymentCancel()` (optional; closing the sheet is not an error) and `onPaymentError(exception)`.
+  Google errors are a `GooglePayException` with `metadata["reason"]` and `metadata["statusCode"]`.
+- Do not add `play-services-wallet` calls for the payment sheet yourself: the SDK brings
+  `play-services-wallet` 20.0.0 (without `AutoResolveHelper#resolveTask`).
 
-Everything else is your code, with the Google Pay API (`com.google.android.gms:play-services-wallet`,
-which the SDK does not expose: add it to your app). Follow Google's brand guidelines for the Google
-Pay button. A Google Pay payment can also return a redirect URL (for example 3-D Secure for a card
-without a network token): handle it exactly as in [10. Handle the result](#10-handle-the-result).
+Configuration options (`GooglePayConfig`, passed to `sdk.googlePay(...)`):
 
-<!-- region: google-pay-configuration -->
+- `pspid` and `merchantName`: required. `pspid` is your PSPID on our platform.
+- `acquirerCountryCode` and `checkoutOption`: optional.
+- `button`: the appearance of the Google Pay button (`type`, `theme`, `cornerRadius`, `size`).
+- `cards`: the card types and issuer countries you accept.
+- `emailRequired`, `shipping` and `billingAddress`: request customer data. It is returned in
+  `GooglePayPaymentResult` (`email`, `shippingAddress`, `billingAddress`).
+- `displayItems`, `totalLabel` and `totalStatus`: the line items and the total shown in the payment
+  sheet.
+
+<!-- region: google-pay-component -->
 ```kotlin
-// The SDK has no Google Pay payment flow: it does not show the payment sheet. It lists Google Pay
-// (product 320) only when the device can pay with it, and returns the gateway and card networks
-// for the payment sheet request.
-class GooglePayConfiguration(val gateway: String, val networks: List<String>)
-
-fun googlePayConfiguration(product: BasicPaymentProduct): GooglePayConfiguration? {
-    val data = product.paymentProduct320SpecificData ?: return null
-    val gateway = data.gateway ?: return null
-    return GooglePayConfiguration(gateway, data.networks.orEmpty().filterNotNull())
-}
-```
-
-<!-- region: google-pay-request -->
-```kotlin
-// Google wants the price as a decimal string in the currency's units ("12.98"), not in minor units.
-// The number of decimals depends on the currency (JPY has none, KWD has three).
-fun googlePayAmount(totalInMinorUnits: Long, currencyCode: String): String {
-    val fractionDigits = Currency.getInstance(currencyCode).defaultFractionDigits.coerceAtLeast(0)
-    return BigDecimal.valueOf(totalInMinorUnits, fractionDigits).toPlainString()
-}
-
-fun buildPaymentDataRequest(
-    configuration: GooglePayConfiguration,
-    gatewayMerchantId: String, // your merchant id (PSPID) on the Worldline platform
-    googleMerchantId: String?, // from the Google Pay & Wallet Console; required in production
-    merchantName: String,
-    paymentContext: PaymentContext, // the real order values
-): PaymentDataRequest {
-    val total = requireNotNull(paymentContext.amountOfMoney.amount) { "The payment context needs an amount" }
-    val cardMethod = JSONObject()
-        .put("type", "CARD")
-        .put(
-            "parameters",
-            JSONObject()
-                .put("allowedAuthMethods", JSONArray(listOf("PAN_ONLY", "CRYPTOGRAM_3DS")))
-                .put("allowedCardNetworks", JSONArray(configuration.networks)),
-        )
-        .put(
-            "tokenizationSpecification",
-            JSONObject()
-                .put("type", "PAYMENT_GATEWAY")
-                .put(
-                    "parameters",
-                    JSONObject()
-                        .put("gateway", configuration.gateway)
-                        .put("gatewayMerchantId", gatewayMerchantId),
-                ),
-        )
-    val merchantInfo = JSONObject().put("merchantName", merchantName)
-    if (googleMerchantId != null) {
-        merchantInfo.put("merchantId", googleMerchantId)
-    }
-
-    val request = JSONObject()
-        .put("apiVersion", 2)
-        .put("apiVersionMinor", 0)
-        .put("allowedPaymentMethods", JSONArray().put(cardMethod))
-        .put("merchantInfo", merchantInfo)
-        .put(
-            "transactionInfo",
-            JSONObject()
-                .put("totalPriceStatus", "FINAL")
-                .put("totalPrice", googlePayAmount(total, paymentContext.amountOfMoney.currencyCode))
-                .put("currencyCode", paymentContext.amountOfMoney.currencyCode)
-                // Required for merchants in the European Economic Area.
-                .put("countryCode", requireNotNull(paymentContext.countryCode)),
-        )
-    return PaymentDataRequest.fromJson(request.toString())
-}
-```
-
-<!-- region: google-pay-launcher -->
-```kotlin
-sealed interface GooglePayResult {
-    class Success(val paymentData: PaymentData) : GooglePayResult
-
-    data object Cancelled : GooglePayResult // the customer closed the sheet: not an error
-
-    class Failed(val statusCode: Int) : GooglePayResult
-}
-
-// Create it while the Activity is being created (before it is started), for example as a property.
-class GooglePayLauncher(
+// Create the component once for the Activity or Fragment.
+fun showGooglePay(
     activity: ComponentActivity,
-    isProduction: Boolean, // the same value as SdkConfiguration.environmentIsProduction
-    onResult: (GooglePayResult) -> Unit,
-) {
-    private val paymentsClient = Wallet.getPaymentsClient(
-        activity,
-        Wallet.WalletOptions.Builder()
-            .setEnvironment(if (isProduction) WalletConstants.ENVIRONMENT_PRODUCTION else WalletConstants.ENVIRONMENT_TEST)
-            .build(),
+    sdk: OnlinePaymentsSdk,
+    container: ViewGroup,
+    paymentContext: PaymentContextWithAmount,
+    onToken: (String) -> Unit,
+): GooglePayComponent {
+    val config = GooglePayConfig(
+        pspid = "YourPSPID", // your PSPID on the Worldline platform
+        merchantName = "Your Shop",
     )
 
-    private val launcher = activity.registerForActivityResult(TaskResultContracts.GetPaymentDataResult()) { result ->
-        val paymentData = result.result
-        when {
-            result.status.statusCode == CommonStatusCodes.SUCCESS && paymentData != null ->
-                onResult(GooglePayResult.Success(paymentData))
-            result.status.statusCode == CommonStatusCodes.CANCELED -> onResult(GooglePayResult.Cancelled)
-            // Log only the status code: never the PaymentData or the token.
-            else -> onResult(GooglePayResult.Failed(result.status.statusCode))
-        }
-    }
+    val googlePay = sdk.googlePay(
+        activity,
+        config,
+        object : GooglePayEventListener {
+            override fun onPaymentSuccess(result: GooglePayPaymentResult) {
+                // Never log or store the token. With onPaymentAuthorized the token arrives there, not here.
+                result.encryptedPaymentData?.let(onToken)
+            }
 
-    fun start(request: PaymentDataRequest) {
-        launcher.launch(paymentsClient.loadPaymentData(request))
-    }
+            override fun onPaymentCancel() {
+                // The customer closed the sheet: not an error.
+            }
+
+            override fun onPaymentError(exception: SdkException) {
+                // Log only the message and code.
+            }
+        },
+    )
+
+    googlePay.mount(container, paymentContext)
+    return googlePay
 }
 ```
 
-The token goes into a `PaymentRequest` for product 320. Encrypt it like a card payment and send the
-result to your backend. `gatewayMerchantId` is your merchant id (PSPID); the Worldline Direct
-documentation for Google Pay describes the merchant identifiers and the backend call.
+Optional `GooglePayPaymentSheetCallbacks` act while the payment sheet is open. `onPaymentAuthorized`
+accepts or rejects the payment (`GooglePayAuthorizationResult.success()` /
+`failure(message, reason)`); `onPaymentDataChanged` updates the total, line items and shipping
+options when the sheet opens or the customer changes the shipping address, the shipping option or,
+with `billingAddress`, the card. Rules the SDK
+checks (`ConfigurationException`): `onPaymentAuthorized` and `onPaymentDataChanged` with `shipping`
+need `displayItems` and `totalLabel`; `shipping.options` need `onPaymentDataChanged`;
+`onPaymentDataChanged` with `shipping` needs `onPaymentAuthorized`. The callbacks run on the main
+thread; call `completion.complete(...)` from any thread within 30 seconds. An exception in a callback
+is not sent to `onPaymentError`: the sheet shows a general error.
+
+<!-- region: google-pay-sheet-callbacks -->
+```kotlin
+// onPaymentAuthorized needs displayItems and totalLabel. Respond within 30 seconds.
+fun createGooglePayWithShipping(
+    activity: ComponentActivity,
+    sdk: OnlinePaymentsSdk,
+    subtotal: Long,
+    listener: GooglePayEventListener,
+    onToken: (String) -> Unit,
+): GooglePayComponent {
+    val shippingCosts = mapOf("standard" to 500L, "express" to 1000L)
+    val config = GooglePayConfig(pspid = "YourPSPID", merchantName = "Your Shop")
+    config.shipping = GooglePayShippingConfig(
+        options = listOf(
+            GooglePayShippingOption("standard", "Standard", "Delivery in 3-5 business days"),
+            GooglePayShippingOption("express", "Express", "Delivery in 1-2 business days"),
+        ),
+        defaultSelectedOptionId = "standard",
+    )
+    config.displayItems = listOf(GooglePayDisplayItem("Subtotal", GooglePayDisplayItemType.SUBTOTAL, subtotal))
+    config.totalLabel = "Total"
+
+    val callbacks = GooglePayPaymentSheetCallbacks(
+        onPaymentAuthorized = { payment, completion ->
+            // The token arrives here; onPaymentSuccess then gets encryptedPaymentData = null.
+            payment.encryptedPaymentData?.let(onToken)
+            completion.complete(GooglePayAuthorizationResult.success())
+        },
+        onPaymentDataChanged = { change, completion ->
+            val shippingCost = shippingCosts.getValue(change.shippingOptionId ?: "standard")
+            completion.complete(
+                GooglePayPaymentDataUpdate(
+                    total = subtotal + shippingCost,
+                    displayItems = listOf(
+                        GooglePayDisplayItem("Subtotal", GooglePayDisplayItemType.SUBTOTAL, subtotal),
+                        GooglePayDisplayItem("Shipping", GooglePayDisplayItemType.SHIPPING_OPTION, shippingCost),
+                    ),
+                ),
+            )
+        },
+    )
+
+    return sdk.googlePay(activity, config, listener, callbacks)
+}
+```
+
+`result.encryptedPaymentData` is the Google Pay token. With `onPaymentAuthorized`, the token arrives
+there and `onPaymentSuccess` gets `encryptedPaymentData = null`. Send the token to your backend in one
+of two ways:
+as it is, with `submitGooglePayToken` (see [android.md](android.md#your-backend); the backend puts it
+in `mobilePaymentMethodSpecificInput.encryptedPaymentData` with `paymentProductId` 320), or
+encrypted in a `PaymentRequest` for product 320 with `encryptGooglePayToken` below and
+`submitEncryptedPayment` (the backend sends `encryptedCustomerInput` and
+`mobilePaymentMethodSpecificInput.paymentProductId` 320). Never quote or
+change the token, and never log, store or display it. A Google Pay payment can also return a redirect
+URL (for example 3-D Secure for a card without a network token): handle it exactly as in
+[10. Handle the result](#10-handle-the-result).
 
 <!-- region: google-pay-payment-request -->
 ```kotlin
-// Put the Google Pay token into a PaymentRequest for product 320 and pay it like a card payment:
-// encrypt it (see payWithEncryptedRequest) and send the result to your backend. Never log, store or
-// send the token or the PaymentData itself.
-suspend fun createGooglePayPaymentRequest(
+// Set the token as it is received: do not quote it.
+suspend fun encryptGooglePayToken(
     sdk: OnlinePaymentsSdk,
-    paymentContext: PaymentContext,
-    paymentData: PaymentData,
-): PaymentRequest {
-    val token = JSONObject(paymentData.toJson())
-        .getJSONObject("paymentMethodData")
-        .getJSONObject("tokenizationData")
-        .getString("token")
-
+    paymentContext: PaymentContextWithAmount,
+    token: String,
+): EncryptedRequest {
     val googlePayProduct = sdk.getPaymentProduct(GOOGLE_PAY_PAYMENT_PRODUCT_ID, paymentContext)
     val paymentRequest = PaymentRequest(googlePayProduct)
 
-    // The one required field of product 320. The token is set as a quoted JSON string (as in the
-    // SDK's example apps).
-    paymentRequest.setValue("encryptedPaymentData", JSONObject.quote(token))
-    return paymentRequest
+    paymentRequest.setValue("encryptedPaymentData", token)
+    return sdk.encryptPaymentRequest(paymentRequest)
 }
 ```

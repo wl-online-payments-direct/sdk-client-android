@@ -1,3 +1,43 @@
+# 5.3.0 [2026-12-29]
+
+## Added
+
+- Added Google Pay support.
+- `OnlinePaymentsSdk`: added `googlePay(activity, config, listener, callbacks)` and
+  `googlePay(fragment, config, listener, callbacks)`, which return a `GooglePayComponent`:
+    - `mount(container, paymentContext)` - checks that Google Pay is available and shows the Google Pay button in the
+      given container
+    - `unmount()` - removes the Google Pay button
+- `GooglePayEventListener` receives the result of the checkout: `onPaymentSuccess`, `onPaymentCancel` and
+  `onPaymentError`.
+- `GooglePayPaymentSheetCallbacks`:
+    - `onPaymentAuthorized` - accepts or declines the payment while the payment sheet is open
+    - `onPaymentDataChanged` - updates the total, line items and shipping options while the payment sheet is open
+- `GooglePayConfig` accepts:
+    - `pspid` and `merchantName`
+    - `acquirerCountryCode` and `checkoutOption`
+    - `cards` - the card types and issuer countries you accept
+    - `button` - the appearance of the Google Pay button
+    - `emailRequired`, `shipping` and `billingAddress` - request customer data, returned on
+      `GooglePayPaymentResult`
+    - `displayItems`, `totalLabel` and `totalStatus` - the line items and the total shown in the payment sheet
+- Added `GooglePayConfig`, `GooglePayPaymentResult`, `GooglePayPaymentDataChange`, `GooglePayPaymentDataUpdate`,
+  `GooglePayAuthorizationResult`, and other supporting Google Pay types.
+- Added `GooglePayException`, thrown when Google Pay cannot be used and for errors returned by Google Pay, and
+  `SdkExceptionType.GOOGLE_PAY_EXCEPTION`. Its `reason` tells the cases apart: `NOT_AVAILABLE`, `TIMEOUT`,
+  `AVAILABILITY_CHECK_FAILED` (also available as `GooglePayException.REASON_*`) or the name of the Google status code.
+
+## Fixed
+
+- Fixed `getBasicPaymentProducts` returning Google Pay (payment product 320) when the device cannot pay with Google
+  Pay. It is now left out, and `getPaymentProduct(320)` returns a 404.
+
+## Changed
+
+- Updated `play-services-wallet` from 19.5.0 to 20.0.0. It removes `AutoResolveHelper#resolveTask`, so apps that use
+  it must move to the Activity Result API.
+- Added `androidx.activity` and `androidx.fragment` as `api` dependencies.
+
 # 5.2.1 [2026-12-15]
 
 ## Changed

@@ -85,8 +85,8 @@ public static PaymentContextWithAmount createPaymentContext(
 
 <!-- region: list-payment-products-java -->
 ```java
-// Google Pay (320) is returned by the SDK when the device can pay with it, but the payment sheet
-// is your code (see the Google Pay section). Leave it out when your app does not implement it.
+// Google Pay (320) is returned by the SDK when the device can pay with it (see the Google Pay
+// section). Leave it out when your app does not implement it.
 public static final int GOOGLE_PAY_PAYMENT_PRODUCT_ID = 320;
 
 // product.getLogo() is a partial path: build the full URL with the assetUrl of the session data.
@@ -858,7 +858,8 @@ public enum ErrorAction {
     SHOW_VALIDATION_ERRORS, // the customer can fix the input
     RETRY, // a network problem, or a call that overlapped another: the same call can be tried again
     RESTART_CHECKOUT, // get new session data from your backend and create a new OnlinePaymentsSdk
-    INTEGRATION_ERROR // a bug in the integration: fix the code
+    INTEGRATION_ERROR, // a bug in the integration: fix the code
+    OFFER_OTHER_PAYMENT_METHOD // Google Pay failed: offer another payment method
 }
 
 // Call with the SdkException that a listener's onFailure receives. Kotlin does not declare the
@@ -902,7 +903,13 @@ public static ErrorAction classifySdkError(Throwable error) {
         return ErrorAction.RESTART_CHECKOUT;
     }
 
-    // A blank session value or an invalid clientApiUrl when the SDK is created.
+    // An error returned by Google Pay. Log only the metadata entries "reason" and "statusCode".
+    if (error instanceof GooglePayException) {
+        return ErrorAction.OFFER_OTHER_PAYMENT_METHOD;
+    }
+
+    // A blank session value or an invalid clientApiUrl when the SDK is created, or a Google Pay
+    // configuration that is not valid.
     if (error instanceof ConfigurationException) {
         return ErrorAction.INTEGRATION_ERROR;
     }
@@ -998,178 +1005,113 @@ public static void storeCard(
 
 ## Google Pay
 
-See [flows.md](flows.md#google-pay) for what the SDK does and does not do. The Java code needs
-`com.google.android.gms:play-services-wallet` and `androidx.activity:activity` in your app.
+See [flows.md](flows.md#google-pay) for the Google Pay flow and its rules. The SDK shows the Google Pay
+button and the payment sheet; your app needs no Google Pay dependency of its own.
 
-<!-- region: google-pay-configuration-java -->
+<!-- region: google-pay-component-java -->
 ```java
-// The SDK has no Google Pay payment flow: it does not show the payment sheet. It lists Google Pay
-// (product 320) only when the device can pay with it, and returns the gateway and card networks
-// for the payment sheet request.
-public static final class GooglePayConfiguration {
-    public final String gateway;
-    public final List<String> networks;
+// Create the component once for the Activity or Fragment.
+public static GooglePayComponent showGooglePay(
+        ComponentActivity activity,
+        OnlinePaymentsSdk sdk,
+        ViewGroup container,
+        PaymentContextWithAmount paymentContext,
+        GooglePayTokenListener tokenListener) {
+    GooglePayConfig config = new GooglePayConfig("YourPSPID", "Your Shop"); // your merchant id (PSPID)
 
-    GooglePayConfiguration(String gateway, List<String> networks) {
-        this.gateway = gateway;
-        this.networks = networks;
-    }
-}
+    GooglePayComponent googlePay = sdk.googlePay(activity, config, new GooglePayEventListener() {
+        @Override
+        public void onPaymentSuccess(@NonNull GooglePayPaymentResult result) {
+            // With onPaymentAuthorized the token arrives there, not here.
+            String token = result.getEncryptedPaymentData();
 
-// Returns null when the product has no Google Pay data.
-public static GooglePayConfiguration googlePayConfiguration(BasicPaymentProduct product) {
-    PaymentProduct320SpecificData data = product.getPaymentProduct320SpecificData();
-    if (data == null || data.getGateway() == null) {
-        return null;
-    }
-    List<String> networks = new ArrayList<>();
-    if (data.getNetworks() != null) {
-        for (String network : data.getNetworks()) {
-            if (network != null) {
-                networks.add(network);
+            if (token != null) {
+                tokenListener.onToken(token);
             }
         }
-    }
-    return new GooglePayConfiguration(data.getGateway(), networks);
+
+        @Override
+        public void onPaymentCancel() {
+            // The customer closed the sheet: not an error.
+        }
+
+        @Override
+        public void onPaymentError(@NonNull SdkException exception) {
+            // Log only the message and code.
+        }
+    });
+
+    googlePay.mount(container, paymentContext);
+    return googlePay;
 }
 ```
 
-<!-- region: google-pay-request-java -->
+<!-- region: google-pay-sheet-callbacks-java -->
 ```java
-// Google wants the price as a decimal string in the currency's units ("12.98"), not in minor units.
-// The number of decimals depends on the currency (JPY has none, KWD has three).
-public static String googlePayAmount(long totalInMinorUnits, String currencyCode) {
-    int fractionDigits = Math.max(0, Currency.getInstance(currencyCode).getDefaultFractionDigits());
-    return BigDecimal.valueOf(totalInMinorUnits, fractionDigits).toPlainString();
-}
+// onPaymentAuthorized needs displayItems and totalLabel. Respond within 30 seconds.
+public static GooglePayComponent createGooglePayWithAuthorization(
+        ComponentActivity activity,
+        OnlinePaymentsSdk sdk,
+        long subtotal,
+        GooglePayEventListener listener,
+        GooglePayTokenListener tokenListener) {
+    GooglePayConfig config = new GooglePayConfig("YourPSPID", "Your Shop");
+    config.setDisplayItems(Collections.singletonList(
+            new GooglePayDisplayItem("Subtotal", GooglePayDisplayItemType.SUBTOTAL, subtotal)));
+    config.setTotalLabel("Total");
 
-public static PaymentDataRequest buildPaymentDataRequest(
-        GooglePayConfiguration configuration,
-        String gatewayMerchantId, // your merchant id (PSPID) on the Worldline platform
-        String googleMerchantId, // from the Google Pay & Wallet Console; required in production, else null
-        String merchantName,
-        PaymentContext paymentContext) throws JSONException { // the real order values
-    Long total = paymentContext.getAmountOfMoney().getAmount();
-    if (total == null || paymentContext.getCountryCode() == null) {
-        throw new IllegalArgumentException("The payment context needs an amount and a country code");
-    }
-    String currencyCode = paymentContext.getAmountOfMoney().getCurrencyCode();
+    GooglePayPaymentSheetCallbacks callbacks = new GooglePayPaymentSheetCallbacks();
+    callbacks.setOnPaymentAuthorized((payment, completion) -> {
+        // The token arrives here; onPaymentSuccess then gets a null encryptedPaymentData.
+        String token = payment.getEncryptedPaymentData();
 
-    JSONObject cardMethod = new JSONObject()
-            .put("type", "CARD")
-            .put("parameters", new JSONObject()
-                    .put("allowedAuthMethods", new JSONArray().put("PAN_ONLY").put("CRYPTOGRAM_3DS"))
-                    .put("allowedCardNetworks", new JSONArray(configuration.networks)))
-            .put("tokenizationSpecification", new JSONObject()
-                    .put("type", "PAYMENT_GATEWAY")
-                    .put("parameters", new JSONObject()
-                            .put("gateway", configuration.gateway)
-                            .put("gatewayMerchantId", gatewayMerchantId)));
-    JSONObject merchantInfo = new JSONObject().put("merchantName", merchantName);
-    if (googleMerchantId != null) {
-        merchantInfo.put("merchantId", googleMerchantId);
-    }
+        if (token != null) {
+            tokenListener.onToken(token);
+        }
 
-    JSONObject request = new JSONObject()
-            .put("apiVersion", 2)
-            .put("apiVersionMinor", 0)
-            .put("allowedPaymentMethods", new JSONArray().put(cardMethod))
-            .put("merchantInfo", merchantInfo)
-            .put("transactionInfo", new JSONObject()
-                    .put("totalPriceStatus", "FINAL")
-                    .put("totalPrice", googlePayAmount(total, currencyCode))
-                    .put("currencyCode", currencyCode)
-                    // Required for merchants in the European Economic Area.
-                    .put("countryCode", paymentContext.getCountryCode()));
-    return PaymentDataRequest.fromJson(request.toString());
-}
-```
+        completion.complete(GooglePayAuthorizationResult.success());
+    });
 
-<!-- region: google-pay-launcher-java -->
-```java
-public interface GooglePayListener {
-    void onSuccess(PaymentData paymentData);
-
-    void onCancelled(); // the customer closed the sheet: not an error
-
-    void onFailed(int statusCode); // log only the status code: never the PaymentData or the token
-}
-
-// Create it while the Activity is being created (before it is started), for example in onCreate.
-public static final class GooglePayLauncher {
-    private final PaymentsClient paymentsClient;
-    private final ActivityResultLauncher<Task<PaymentData>> launcher;
-
-    public GooglePayLauncher(ComponentActivity activity, boolean isProduction, GooglePayListener listener) {
-        // isProduction: the same value as SdkConfiguration.environmentIsProduction
-        paymentsClient = Wallet.getPaymentsClient(
-                activity,
-                new Wallet.WalletOptions.Builder()
-                        .setEnvironment(isProduction
-                                ? WalletConstants.ENVIRONMENT_PRODUCTION
-                                : WalletConstants.ENVIRONMENT_TEST)
-                        .build());
-
-        launcher = activity.registerForActivityResult(
-                new TaskResultContracts.GetPaymentDataResult(),
-                (ApiTaskResult<PaymentData> result) -> {
-                    int statusCode = result.getStatus().getStatusCode();
-                    if (statusCode == CommonStatusCodes.SUCCESS && result.getResult() != null) {
-                        listener.onSuccess(result.getResult());
-                    } else if (statusCode == CommonStatusCodes.CANCELED) {
-                        listener.onCancelled();
-                    } else {
-                        listener.onFailed(statusCode);
-                    }
-                });
-    }
-
-    public void start(PaymentDataRequest request) {
-        launcher.launch(paymentsClient.loadPaymentData(request));
-    }
+    return sdk.googlePay(activity, config, listener, callbacks);
 }
 ```
 
 <!-- region: google-pay-payment-request-java -->
 ```java
-public interface GooglePayRequestListener {
-    void onReady(PaymentRequest paymentRequest);
+public interface GooglePayEncryptionListener {
+    void onEncrypted(EncryptedRequest encryptedRequest);
 
-    void onError(Exception error); // see error handling
+    void onError(SdkException exception);
 }
 
-// Put the Google Pay token into a PaymentRequest for product 320 and pay it like a card payment:
-// encrypt it (see Encryption.payWithEncryptedRequest) and send the result to your backend. Never
-// log, store or send the token or the PaymentData itself.
-public static void createGooglePayPaymentRequest(
+// Set the token as it is received: do not quote it.
+public static void encryptGooglePayToken(
         OnlinePaymentsSdk sdk,
-        PaymentContext paymentContext,
-        PaymentData paymentData,
-        GooglePayRequestListener listener) {
-    String token;
-    try {
-        token = new JSONObject(paymentData.toJson())
-                .getJSONObject("paymentMethodData")
-                .getJSONObject("tokenizationData")
-                .getString("token");
-    } catch (JSONException e) {
-        listener.onError(e);
-        return;
-    }
-
+        PaymentContextWithAmount paymentContext,
+        String token,
+        GooglePayEncryptionListener listener) {
     sdk.getPaymentProduct(PaymentProducts.GOOGLE_PAY_PAYMENT_PRODUCT_ID, paymentContext,
             new PaymentProductResponseListener() {
                 @Override
                 public void onSuccess(PaymentProduct googlePayProduct) {
                     PaymentRequest paymentRequest = new PaymentRequest(googlePayProduct, null, false);
-                    // The one required field of product 320. The token is set as a quoted JSON
-                    // string (as in the SDK's example apps).
-                    paymentRequest.setValue("encryptedPaymentData", JSONObject.quote(token));
-                    listener.onReady(paymentRequest);
+                    paymentRequest.setValue("encryptedPaymentData", token);
+
+                    sdk.encryptPaymentRequest(paymentRequest, new PaymentRequestPreparedListener() {
+                        @Override
+                        public void onSuccess(EncryptedRequest encryptedRequest) {
+                            listener.onEncrypted(encryptedRequest);
+                        }
+
+                        @Override
+                        public void onFailure(@NonNull SdkException exception) {
+                            listener.onError(exception);
+                        }
+                    });
                 }
 
                 @Override
-                public void onFailure(SdkException exception) {
+                public void onFailure(@NonNull SdkException exception) {
                     listener.onError(exception);
                 }
             });
@@ -1298,6 +1240,19 @@ public final class MerchantBackend {
                         .put("acceptedByUser", currencyConversion.acceptedByUser));
             }
             return toPaymentResponse(postJson("/api/checkout/payment", body));
+        }, callback);
+    }
+
+    /** Your backend creates the payment (Create Payment) with the Google Pay token as it was received. */
+    public static void submitGooglePayToken(
+            String orderId,
+            String encryptedPaymentData,
+            Callback<MerchantPaymentResponse> callback) {
+        run(() -> {
+            JSONObject body = new JSONObject()
+                    .put("orderId", orderId)
+                    .put("encryptedPaymentData", encryptedPaymentData);
+            return toPaymentResponse(postJson("/api/checkout/google-pay", body));
         }, callback);
     }
 

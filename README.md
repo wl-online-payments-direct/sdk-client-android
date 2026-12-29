@@ -36,11 +36,26 @@ processes security credentials to guarantee the safe transit of your customers' 
             - [Encrypt payment request](#encrypt-payment-request)
         - [CreditCardTokenRequest](#creditcardtokenrequest)
         - [IINDetails](#iindetails)
+        - [GooglePayConfig](#googlepayconfig)
+        - [GooglePayPaymentResult](#googlepaypaymentresult)
+        - [GooglePayPaymentDataChange](#googlepaypaymentdatachange)
+        - [GooglePayPaymentDataUpdate](#googlepaypaymentdataupdate)
+        - [GooglePayAuthorizationResult](#googlepayauthorizationresult)
     - [Payment Steps](#payment-steps)
         - [1. Initialize the Android SDK for this payment](#1-initialize-the-android-sdk-for-this-payment)
         - [2. Retrieve payment product details](#2-retrieve-payment-product-details)
         - [3. Encrypt payment information](#3-encrypt-payment-information)
         - [4. Response from the Server API call](#4-response-from-the-server-api-call)
+    - [Google Pay](#google-pay)
+        - [Initialising Google Pay](#initialising-google-pay)
+        - [Configuring Google Pay](#configuring-google-pay)
+        - [Listening to Google Pay events](#listening-to-google-pay-events)
+        - [Requesting customer data](#requesting-customer-data)
+        - [Authorising the payment in the payment sheet](#authorising-the-payment-in-the-payment-sheet)
+        - [Updating the payment sheet](#updating-the-payment-sheet)
+        - [Completing the payment](#completing-the-payment)
+        - [Using the mounted Google Pay component](#using-the-mounted-google-pay-component)
+        - [Google Pay error handling](#google-pay-error-handling)
 
 ## Installation
 
@@ -70,7 +85,7 @@ every SDK build.
 
 - **Where it is:** `skills/onlinepayments-sdk-client-android/` in this repository. Start with `SKILL.md`.
 - **Online link for the SDK version you use:**
-  https://raw.githubusercontent.com/wl-online-payments-direct/sdk-client-android/v5.2.1/skills/onlinepayments-sdk-client-android/SKILL.md
+  https://raw.githubusercontent.com/wl-online-payments-direct/sdk-client-android/v5.3.0/skills/onlinepayments-sdk-client-android/SKILL.md
   (replace the version in the link with the tag of your SDK version). The skill is not part of the AAR: an agent
   cannot read an AAR, and files in an AAR's `assets` or `res` folders would end up in your app.
 - **Add it to your project:** copy the folder `skills/onlinepayments-sdk-client-android/` from the
@@ -79,7 +94,7 @@ every SDK build.
 
 ```
 When you change code that uses com.worldline-solutions:sdk-client-android, first read
-https://raw.githubusercontent.com/wl-online-payments-direct/sdk-client-android/v5.2.1/skills/onlinepayments-sdk-client-android/SKILL.md
+https://raw.githubusercontent.com/wl-online-payments-direct/sdk-client-android/v5.3.0/skills/onlinepayments-sdk-client-android/SKILL.md
 and follow its rules and examples.
 ```
 
@@ -875,6 +890,172 @@ Some cards are dual branded and could be processed as either a local card _(with
 card _(with an international brand)_. In case you are not set to process these local cards, this API call will not
 return that card type in its response.
 
+### GooglePayConfig
+
+`GooglePayConfig` contains the settings of a Google Pay checkout. It is passed to `sdk.googlePay(...)` when
+[initialising Google Pay](#initialising-google-pay). `pspid` and `merchantName` are required, while all other details
+are optional:
+
+**_java:_**
+
+```java
+public class GooglePayConfig {
+    private final String pspid; // your PSPID on our platform
+    private final String merchantName; // your business name
+    private String acquirerCountryCode; // upper-case ISO 3166-1 alpha-2 country code sent to Google instead of the country code of the payment context
+    private GooglePayCheckoutOption checkoutOption; // DEFAULT, COMPLETE_IMMEDIATE_PURCHASE or CONTINUE_TO_REVIEW
+    private GooglePayCardOptions cards; // card types and card issuer countries you accept
+    private Boolean emailRequired; // requests the customer's e-mail address
+    private GooglePayShippingConfig shipping; // requests a shipping address and, optionally, offers shipping options
+    private GooglePayBillingAddressConfig billingAddress; // requests a billing address
+    private List<GooglePayDisplayItem> displayItems; // line items shown in the payment sheet
+    private String totalLabel; // label of the total amount in the payment sheet
+    private GooglePayTotalStatus totalStatus; // FINAL or ESTIMATED
+    private GooglePayButtonOptions button; // appearance of the Google Pay button
+}
+```
+
+**_kotlin:_**
+
+```kotlin
+data class GooglePayConfig(
+    val pspid: String, // your PSPID on our platform
+    val merchantName: String, // your business name
+    var acquirerCountryCode: String? = null, // upper-case ISO 3166-1 alpha-2 country code sent to Google instead of the country code of the payment context
+    var checkoutOption: GooglePayCheckoutOption? = null, // DEFAULT, COMPLETE_IMMEDIATE_PURCHASE or CONTINUE_TO_REVIEW
+    var cards: GooglePayCardOptions? = null, // card types and card issuer countries you accept
+    var emailRequired: Boolean? = null, // requests the customer's e-mail address
+    var shipping: GooglePayShippingConfig? = null, // requests a shipping address and, optionally, offers shipping options
+    var billingAddress: GooglePayBillingAddressConfig? = null, // requests a billing address
+    var displayItems: List<GooglePayDisplayItem>? = null, // line items shown in the payment sheet
+    var totalLabel: String? = null, // label of the total amount in the payment sheet
+    var totalStatus: GooglePayTotalStatus? = null, // FINAL or ESTIMATED
+    var button: GooglePayButtonOptions? = null // appearance of the Google Pay button
+) : Serializable { ... }
+```
+
+See [Configuring Google Pay](#configuring-google-pay) for a detailed description of each option.
+
+### GooglePayPaymentResult
+
+`GooglePayPaymentResult` represents the result of a Google Pay checkout. You receive it in `onPaymentSuccess` on your
+`GooglePayEventListener` and, when used, in `onPaymentAuthorized`. It contains the following details:
+
+**_java:_**
+
+```java
+public class GooglePayPaymentResult {
+    private final String encryptedPaymentData; // the Google Pay payment token; send it to your server to create the payment; null in onPaymentSuccess when you use onPaymentAuthorized
+    private final String cardDescription; // description of the card provided by Google, for example "Visa •••• 1111"
+    private final AmountOfMoneyWithAmount total; // total amount in the smallest currency unit and its currency code
+    private final String email; // the customer's e-mail address, when emailRequired is true
+    private final GooglePayAddress shippingAddress; // the shipping address, when shipping is set
+    private final GooglePayAddress billingAddress; // the billing address, when billingAddress is set
+    private final String shippingOptionId; // ID of the selected shipping option, when shipping options are set
+}
+```
+
+**_kotlin:_**
+
+```kotlin
+data class GooglePayPaymentResult(
+    val encryptedPaymentData: String?, // the Google Pay payment token; send it to your server to create the payment; null in onPaymentSuccess when you use onPaymentAuthorized
+    val cardDescription: String?, // description of the card provided by Google, for example "Visa •••• 1111"
+    val total: AmountOfMoneyWithAmount, // total amount in the smallest currency unit and its currency code
+    val email: String?, // the customer's e-mail address, when emailRequired is true
+    val shippingAddress: GooglePayAddress?, // the shipping address, when shipping is set
+    val billingAddress: GooglePayAddress?, // the billing address, when billingAddress is set
+    val shippingOptionId: String? // ID of the selected shipping option, when shipping options are set
+) : Serializable { ... }
+```
+
+A `GooglePayAddress` contains `name`, `address1`, `address2`, `address3`, `locality`, `administrativeArea`,
+`postalCode`, `countryCode` and `phoneNumber`. `phoneNumber` is only set when you set `phoneNumberRequired` to `true`
+in `shipping` or `billingAddress`. See [Requesting customer data](#requesting-customer-data).
+
+> Use `cardDescription` only to display the card to your customer. Google defines its format. To create the payment,
+> see [Completing the payment](#completing-the-payment).
+
+### GooglePayPaymentDataChange
+
+`GooglePayPaymentDataChange` describes changes the customer makes in the payment sheet. It is provided on the
+`onPaymentDataChanged` callback. For more information, see [Updating the payment sheet](#updating-the-payment-sheet).
+This object contains the following details:
+
+**_java:_**
+
+```java
+public class GooglePayPaymentDataChange {
+    private final GooglePayCallbackTrigger callbackTrigger; // INITIALIZE, SHIPPING_ADDRESS, SHIPPING_OPTION or PAYMENT_METHOD
+    private final GooglePayPartialAddress shippingAddress; // locality, administrative area, postal code and country code of the shipping address
+    private final String shippingOptionId; // ID of the selected shipping option
+    private final GooglePayCardInfo card; // network, type and partial billing address of the selected card
+}
+```
+
+**_kotlin:_**
+
+```kotlin
+data class GooglePayPaymentDataChange(
+    val callbackTrigger: GooglePayCallbackTrigger, // INITIALIZE, SHIPPING_ADDRESS, SHIPPING_OPTION or PAYMENT_METHOD
+    val shippingAddress: GooglePayPartialAddress?, // locality, administrative area, postal code and country code of the shipping address
+    val shippingOptionId: String?, // ID of the selected shipping option
+    val card: GooglePayCardInfo? // network, type and partial billing address of the selected card
+) : Serializable { ... }
+```
+
+### GooglePayPaymentDataUpdate
+
+`GooglePayPaymentDataUpdate` contains the changes you make to the payment sheet. You create it in
+`onPaymentDataChanged` and pass it to `completion.complete(...)`. Fields you leave `null` keep their previous values:
+
+**_java:_**
+
+```java
+public class GooglePayPaymentDataUpdate {
+    private Long total; // new total amount in the smallest unit of the currency of the payment context
+    private GooglePayTotalStatus totalStatus; // FINAL or ESTIMATED
+    private List<GooglePayDisplayItem> displayItems; // new line items
+    private List<GooglePayShippingOption> shippingOptions; // new list of shipping options
+    private GooglePaySheetError error; // error shown in the payment sheet, with a reason and a message
+}
+```
+
+**_kotlin:_**
+
+```kotlin
+data class GooglePayPaymentDataUpdate(
+    var total: Long? = null, // new total amount in the smallest unit of the currency of the payment context
+    var totalStatus: GooglePayTotalStatus? = null, // FINAL or ESTIMATED
+    var displayItems: List<GooglePayDisplayItem>? = null, // new line items
+    var shippingOptions: List<GooglePayShippingOption>? = null, // new list of shipping options
+    var error: GooglePaySheetError? = null // error shown in the payment sheet, with a reason and a message
+) : Serializable { ... }
+```
+
+### GooglePayAuthorizationResult
+
+`GooglePayAuthorizationResult` accepts or rejects the payment in `onPaymentAuthorized`. Pass it to
+`completion.complete(...)`. For more information, see
+[Authorising the payment in the payment sheet](#authorising-the-payment-in-the-payment-sheet). Create this object with
+one of the following methods:
+
+**_java:_**
+
+```java
+GooglePayAuthorizationResult.success(); // accepts the payment
+GooglePayAuthorizationResult.failure("We cannot deliver to this address."); // rejects the payment and shows the message
+GooglePayAuthorizationResult.failure("We cannot deliver to this address.", GooglePaySheetErrorReason.SHIPPING_ADDRESS_UNSERVICEABLE); // with a reason
+```
+
+**_kotlin:_**
+
+```kotlin
+GooglePayAuthorizationResult.success() // accepts the payment
+GooglePayAuthorizationResult.failure("We cannot deliver to this address.") // rejects the payment and shows the message
+GooglePayAuthorizationResult.failure("We cannot deliver to this address.", GooglePaySheetErrorReason.SHIPPING_ADDRESS_UNSERVICEABLE) // with a reason
+```
+
 ## Payment Steps
 
 Setting up and completing a payment using the Android SDK involves the following steps:
@@ -1067,6 +1248,513 @@ It is up to you and your application to show the customer the correct screens ba
 call. In some cases, the payment has not finished yet since the customer must be redirected to a third party (such as a
 bank or PayPal) to authorise the payment. See the Server API documentation on what kinds of responses the Server API can
 return. The Client API has no part in the remainder of the payment.
+
+## Google Pay
+
+Google Pay lets customers pay with a card saved to their Google account. Customers without a saved card can add one in
+the Google Pay payment sheet. The SDK displays the Google Pay button in your app and opens the payment sheet when a
+customer taps it. After the customer confirms the payment, you receive a payment token to use when creating the
+payment.
+
+For more information about Google Pay, including how to activate it and where it is available, see our dedicated
+Google Pay guide.
+
+Use the `sdk.googlePay(...)` method to create the Google Pay component for your Activity or Fragment and call `mount`
+on the component to show the Google Pay button.
+
+> `mount` takes a `PaymentContextWithAmount`, as the transaction amount and currency are shown in the Google Pay
+> payment sheet.
+
+This chapter guides you through the following parts of the Google Pay integration:
+
+- [Initialising Google Pay](#initialising-google-pay) - Create the component and add the Google Pay button to your
+  screen.
+- [Configuring Google Pay](#configuring-google-pay) - Set your merchant details and configure options such as the
+  button.
+- [Listening to Google Pay events](#listening-to-google-pay-events) - Receive the payment result.
+- [Requesting customer data](#requesting-customer-data) - Optional. Request the customer's e-mail address, shipping
+  address and billing address.
+- [Authorising the payment in the payment sheet](#authorising-the-payment-in-the-payment-sheet) - Optional. Accept or
+  reject the payment before the payment sheet closes.
+- [Updating the payment sheet](#updating-the-payment-sheet) - Optional. Update the price and the shipping options when
+  your customer changes the shipping address, the shipping option or the card.
+- [Completing the payment](#completing-the-payment) - Send the payment token to your server to create the payment.
+- [Using the mounted component](#using-the-mounted-google-pay-component) - Remove the Google Pay button from your
+  screen.
+- [Error handling](#google-pay-error-handling) - Understand the errors that may occur during integration and what
+  causes them.
+
+### Initialising Google Pay
+
+To initialise the Google Pay component, call `sdk.googlePay(...)` with the Activity or Fragment that shows the Google
+Pay button, the configuration and a listener. Doing that returns a `GooglePayComponent`. Call `mount` when you are
+ready to show the Google Pay button to your customer:
+
+**_java:_**
+
+```java
+PaymentContextWithAmount paymentContext = new PaymentContextWithAmount(
+    new AmountOfMoneyWithAmount(1000L, "EUR"),
+    "NL",
+    false
+);
+
+GooglePayComponent googlePay = sdk.googlePay(
+    this, // your Activity or Fragment
+    new GooglePayConfig("YourPSPID", "Your Shop"),
+    new GooglePayEventListener() {
+        @Override
+        public void onPaymentSuccess(@NonNull GooglePayPaymentResult result) {
+            // result is an instance of GooglePayPaymentResult
+        }
+
+        @Override
+        public void onPaymentCancel() {
+            // the customer closed the payment sheet
+        }
+
+        @Override
+        public void onPaymentError(@NonNull SdkException exception) {
+            // handle error state
+        }
+    }
+);
+
+googlePay.mount(findViewById(R.id.google_pay_container), paymentContext);
+```
+
+**_kotlin:_**
+
+```kotlin
+val paymentContext = PaymentContextWithAmount(
+    AmountOfMoneyWithAmount(1000L, "EUR"),
+    "NL",
+    false
+)
+
+val googlePay = sdk.googlePay(
+    this, // your Activity or Fragment
+    GooglePayConfig(pspid = "YourPSPID", merchantName = "Your Shop"),
+    object : GooglePayEventListener {
+        override fun onPaymentSuccess(result: GooglePayPaymentResult) {
+            // result is an instance of GooglePayPaymentResult
+        }
+
+        override fun onPaymentCancel() {
+            // the customer closed the payment sheet
+        }
+
+        override fun onPaymentError(exception: SdkException) {
+            // handle error state
+        }
+    }
+)
+
+googlePay.mount(binding.googlePayContainer, paymentContext)
+```
+
+- Create the component by calling `sdk.googlePay(activity, config, listener)` or
+  `sdk.googlePay(fragment, config, listener)`. Call this once for the Activity or Fragment, at any time, for example in
+  `onCreate` or when the session is ready. The Fragment must already be attached to an Activity. Otherwise,
+  `sdk.googlePay(...)` throws an `IllegalStateSdkException`.
+- `config` is required. See [Configuring Google Pay](#configuring-google-pay) below.
+- `listener` receives Google Pay events, including the payment result. See
+  [Listening to Google Pay events](#listening-to-google-pay-events).
+- The optional `callbacks` argument lets you respond while the payment sheet is open. See
+  [Authorising the payment in the payment sheet](#authorising-the-payment-in-the-payment-sheet) and
+  [Updating the payment sheet](#updating-the-payment-sheet).
+- Call `mount(container, paymentContext)` to check whether Google Pay is available to the customer and, if so, display
+  the Google Pay button in `container`, a `ViewGroup` in your layout. Call `mount` on the main thread. If the button
+  cannot be displayed, the error is sent to `onPaymentError`, and no button is shown. Call `mount` again with a new
+  payment context when the amount changes. The button is replaced.
+
+> When the Activity is recreated while the payment sheet is open, for example after a rotation, create the component
+> again in the same way. The result of the payment sheet is sent to the new component.
+>
+> You can create more than one component for an Activity, for example for two Fragments. Each component receives only
+> the result of its own payment. When the Activity is recreated, create the components again in the same order.
+
+### Configuring Google Pay
+
+`GooglePayConfig`, passed to `sdk.googlePay(...)`, defines the behaviour of your Google Pay integration. Configure it
+before calling `sdk.googlePay(...)`. See [GooglePayConfig](#googlepayconfig) for the complete definition.
+
+Set `pspid` to your PSPID on our platform. The Google Pay environment is determined by `environmentIsProduction` in
+your `SdkConfiguration`: Google Pay uses the `TEST` environment when it is `false`, and `PRODUCTION` when it is `true`.
+
+**_java:_**
+
+```java
+GooglePayConfig config = new GooglePayConfig("YourPSPID", "Your Shop");
+
+GooglePayButtonOptions button = new GooglePayButtonOptions();
+button.setType(GooglePayButtonType.PAY);
+button.setSize(GooglePayButtonSize.MATCH_PARENT);
+config.setButton(button);
+```
+
+**_kotlin:_**
+
+```kotlin
+val config = GooglePayConfig(pspid = "YourPSPID", merchantName = "Your Shop")
+config.button = GooglePayButtonOptions(
+    type = GooglePayButtonType.PAY,
+    size = GooglePayButtonSize.MATCH_PARENT
+)
+```
+
+| Options                                                              | Description                                                                                                                                                                                   |
+|----------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `pspid`                                                              | Required. Your PSPID on our platform.                                                                                                                                                         |
+| `merchantName`                                                       | Required. Your business name.                                                                                                                                                                 |
+| `acquirerCountryCode`                                                | Optional. The country code sent to Google instead of the country code of the payment context. Must be an upper-case ISO 3166-1 alpha-2 code, for example `BE`.                                |
+| `checkoutOption`                                                     | Optional. Sets the text of the button in the payment sheet: `GooglePayCheckoutOption.DEFAULT`, `COMPLETE_IMMEDIATE_PURCHASE` or `CONTINUE_TO_REVIEW`. `COMPLETE_IMMEDIATE_PURCHASE` cannot be used with the `ESTIMATED` total status. |
+| `cards.allowsCredit`, `cards.allowsPrepaid`                          | Optional. Set to `false` to decline credit or prepaid cards. Both are accepted by default.                                                                                                    |
+| `cards.allowedIssuerCountryCodes`, `cards.blockedIssuerCountryCodes` | Optional. Upper-case ISO 3166-1 alpha-2 codes of the card issuer countries you accept or decline. You can set only one of the two lists.                                                      |
+| `button.type`                                                        | Optional. The text of the Google Pay button: `GooglePayButtonType.BOOK`, `BUY`, `CHECKOUT`, `DONATE`, `ORDER`, `PAY`, `PLAIN` or `SUBSCRIBE`.                                                 |
+| `button.theme`                                                       | Optional. `GooglePayButtonTheme.DARK` or `LIGHT`.                                                                                                                                             |
+| `button.cornerRadius`                                                | Optional. The corner radius of the button in dp.                                                                                                                                              |
+| `button.size`                                                        | Optional. `GooglePayButtonSize.WRAP_CONTENT` (default) or `MATCH_PARENT` to fill the width of the container.                                                                                  |
+| `emailRequired`, `shipping`, `billingAddress`                        | Optional. See [Requesting customer data](#requesting-customer-data).                                                                                                                          |
+| `displayItems`, `totalLabel`, `totalStatus`                          | Optional. See [Authorising the payment in the payment sheet](#authorising-the-payment-in-the-payment-sheet).                                                                                  |
+| `shipping.options`, `shipping.defaultSelectedOptionId`               | Optional. See [Updating the payment sheet](#updating-the-payment-sheet).                                                                                                                      |
+
+> The `mount` method checks the configuration before it shows the Google Pay button and sends a
+> `ConfigurationException` to `onPaymentError` if the configuration is not valid. See
+> [Error handling](#google-pay-error-handling) for common causes.
+
+### Listening to Google Pay events
+
+Implement `GooglePayEventListener` and pass it to `sdk.googlePay(...)` to track the status of the payment and
+receive the payment token you need to complete it. The SDK calls its methods on the main thread:
+
+| Methods                     | Description                                                                                                                                                                                                                                                                         |
+|-----------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `onPaymentSuccess(result)`  | Called when the customer confirms the payment and the payment sheet closes. `result` is a [GooglePayPaymentResult](#googlepaypaymentresult), which contains the payment token you need to complete the payment. If you use `onPaymentAuthorized`, the token is passed there instead. |
+| `onPaymentCancel()`         | Optional. Called when the customer closes the payment sheet without paying.                                                                                                                                                                                                         |
+| `onPaymentError(exception)` | Called whenever something goes wrong during checkout. `exception` is an `SdkException`. See [Error handling](#google-pay-error-handling).                                                                                                                                           |
+
+### Requesting customer data
+
+If your checkout needs customer details, such as an e-mail address for the receipt or a shipping address for delivery,
+you can request them through Google Pay instead of collecting them in a separate form. The customer confirms the
+requested details in the payment sheet, and you receive them in the [GooglePayPaymentResult](#googlepaypaymentresult):
+
+**_java:_**
+
+```java
+GooglePayConfig config = new GooglePayConfig("YourPSPID", "Your Shop");
+config.setEmailRequired(true);
+config.setShipping(new GooglePayShippingConfig(Arrays.asList("BE", "NL"), true));
+config.setBillingAddress(new GooglePayBillingAddressConfig(GooglePayAddressFormat.FULL, true));
+
+// In onPaymentSuccess: result.getEmail(), result.getShippingAddress() and result.getBillingAddress()
+```
+
+**_kotlin:_**
+
+```kotlin
+val config = GooglePayConfig(pspid = "YourPSPID", merchantName = "Your Shop")
+config.emailRequired = true
+config.shipping = GooglePayShippingConfig(allowedCountryCodes = listOf("BE", "NL"), phoneNumberRequired = true)
+config.billingAddress = GooglePayBillingAddressConfig(format = GooglePayAddressFormat.FULL, phoneNumberRequired = true)
+
+// In onPaymentSuccess: result.email, result.shippingAddress and result.billingAddress
+```
+
+| Options                              | Description                                                                                                                                                          |
+|--------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `emailRequired`                      | Set to `true` to receive the customer's e-mail address in `email`.                                                                                                   |
+| `shipping`                           | Set it to receive a shipping address in `shippingAddress`.                                                                                                           |
+| `shipping.allowedCountryCodes`       | Upper-case ISO 3166-1 alpha-2 codes of the countries you ship to. The customer can only select an address in these countries. If omitted, all countries are allowed. |
+| `shipping.phoneNumberRequired`       | Set to `true` to receive a phone number with the shipping address.                                                                                                   |
+| `billingAddress`                     | Set it to receive a billing address in `billingAddress`.                                                                                                             |
+| `billingAddress.format`              | `GooglePayAddressFormat.MIN` (default) for the name, country code and postal code, or `FULL` for the full address.                                                   |
+| `billingAddress.phoneNumberRequired` | Set to `true` to receive a phone number with the billing address.                                                                                                    |
+
+### Authorising the payment in the payment sheet
+
+By default, the payment sheet closes as soon as the customer confirms the payment. If you need to run your own checks
+before accepting the payment, pass `GooglePayPaymentSheetCallbacks` with `onPaymentAuthorized` to `sdk.googlePay(...)`.
+The SDK calls it when the customer confirms the payment and keeps the sheet open until you accept or reject it. It
+receives a [GooglePayPaymentResult](#googlepaypaymentresult) with the payment token. `onPaymentSuccess` then receives the same
+result with `encryptedPaymentData` set to `null`:
+
+**_java:_**
+
+```java
+GooglePayConfig config = new GooglePayConfig("YourPSPID", "Your Shop");
+config.setDisplayItems(Collections.singletonList(
+    new GooglePayDisplayItem("Subtotal", GooglePayDisplayItemType.SUBTOTAL, 1000L)
+));
+config.setTotalLabel("Total");
+
+GooglePayPaymentSheetCallbacks callbacks = new GooglePayPaymentSheetCallbacks();
+callbacks.setOnPaymentAuthorized((payment, completion) -> {
+    // check the order, for example on your server
+    completion.complete(GooglePayAuthorizationResult.success());
+});
+
+GooglePayComponent googlePay = sdk.googlePay(this, config, listener, callbacks);
+```
+
+**_kotlin:_**
+
+```kotlin
+val config = GooglePayConfig(pspid = "YourPSPID", merchantName = "Your Shop")
+config.displayItems = listOf(GooglePayDisplayItem("Subtotal", GooglePayDisplayItemType.SUBTOTAL, 1000L))
+config.totalLabel = "Total"
+
+val callbacks = GooglePayPaymentSheetCallbacks(
+    onPaymentAuthorized = { payment, completion ->
+        // check the order, for example on your server
+        completion.complete(GooglePayAuthorizationResult.success())
+    }
+)
+
+val googlePay = sdk.googlePay(this, config, listener, callbacks)
+```
+
+- Complete with `GooglePayAuthorizationResult.success()` to accept the payment. The payment sheet closes and
+  `onPaymentSuccess` is called.
+- Complete with `GooglePayAuthorizationResult.failure(message)` to reject the payment. The payment sheet stays open and
+  shows your message, so your customer can change their details and confirm again. Optionally, pass a
+  `GooglePaySheetErrorReason` as the second argument, for example `PAYMENT_DATA_INVALID`.
+- The SDK calls `onPaymentAuthorized` on the main thread. You can call `completion.complete(...)` from any thread, for
+  example when your server's answer arrives.
+- Respond within 30 seconds. If `onPaymentAuthorized` throws an exception or completes with an invalid result, the
+  payment sheet shows the message "The payment could not be completed. Please try again." The error is not sent to
+  `onPaymentError`; the SDK only logs it.
+
+When you use `onPaymentAuthorized`, you must also set `displayItems` and `totalLabel`. They define the line items and
+the label of the total amount in the payment sheet:
+
+| Options        | Description                                                                                                                                                                                                       |
+|----------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `displayItems` | Line items shown in the payment sheet. Each `GooglePayDisplayItem` has a `label`, a `type` (`GooglePayDisplayItemType`) and an `amount` in the smallest unit of the currency of the payment context. Only `DISCOUNT` items can have a negative amount. |
+| `totalLabel`   | Label of the total amount. Required when `displayItems` are set.                                                                                                                                                  |
+| `totalStatus`  | `GooglePayTotalStatus.FINAL` (default) or `ESTIMATED`.                                                                                                                                                            |
+
+### Updating the payment sheet
+
+To update the price and the shipping options while the customer is in the payment sheet, pass
+`GooglePayPaymentSheetCallbacks` with `onPaymentDataChanged` to `sdk.googlePay(...)`. The SDK calls it when the payment
+sheet opens and whenever the customer changes the shipping address, the shipping option or the card. It receives a
+[GooglePayPaymentDataChange](#googlepaypaymentdatachange), and you complete it with a
+[GooglePayPaymentDataUpdate](#googlepaypaymentdataupdate):
+
+**_java:_**
+
+```java
+long subtotal = 1000L;
+
+GooglePayShippingConfig shipping = new GooglePayShippingConfig();
+shipping.setOptions(Arrays.asList(
+    new GooglePayShippingOption("standard", "Standard", "Delivery in 3-5 business days"),
+    new GooglePayShippingOption("express", "Express", "Delivery in 1-2 business days")
+));
+shipping.setDefaultSelectedOptionId("standard");
+
+GooglePayConfig config = new GooglePayConfig("YourPSPID", "Your Shop");
+config.setShipping(shipping);
+config.setDisplayItems(Collections.singletonList(
+    new GooglePayDisplayItem("Subtotal", GooglePayDisplayItemType.SUBTOTAL, subtotal)
+));
+config.setTotalLabel("Total");
+
+GooglePayPaymentSheetCallbacks callbacks = new GooglePayPaymentSheetCallbacks();
+callbacks.setOnPaymentAuthorized((payment, completion) ->
+    completion.complete(GooglePayAuthorizationResult.success())
+);
+callbacks.setOnPaymentDataChanged((change, completion) -> {
+    long shippingCost = "express".equals(change.getShippingOptionId()) ? 1000L : 500L;
+
+    GooglePayPaymentDataUpdate update = new GooglePayPaymentDataUpdate();
+    update.setTotal(subtotal + shippingCost);
+    update.setDisplayItems(Arrays.asList(
+        new GooglePayDisplayItem("Subtotal", GooglePayDisplayItemType.SUBTOTAL, subtotal),
+        new GooglePayDisplayItem("Shipping", GooglePayDisplayItemType.SHIPPING_OPTION, shippingCost)
+    ));
+    completion.complete(update);
+});
+
+GooglePayComponent googlePay = sdk.googlePay(this, config, listener, callbacks);
+```
+
+**_kotlin:_**
+
+```kotlin
+val subtotal = 1000L
+val shippingCosts = mapOf("standard" to 500L, "express" to 1000L)
+
+val config = GooglePayConfig(pspid = "YourPSPID", merchantName = "Your Shop")
+config.shipping = GooglePayShippingConfig(
+    options = listOf(
+        GooglePayShippingOption("standard", "Standard", "Delivery in 3-5 business days"),
+        GooglePayShippingOption("express", "Express", "Delivery in 1-2 business days")
+    ),
+    defaultSelectedOptionId = "standard"
+)
+config.displayItems = listOf(GooglePayDisplayItem("Subtotal", GooglePayDisplayItemType.SUBTOTAL, subtotal))
+config.totalLabel = "Total"
+
+val callbacks = GooglePayPaymentSheetCallbacks(
+    onPaymentAuthorized = { _, completion -> completion.complete(GooglePayAuthorizationResult.success()) },
+    onPaymentDataChanged = { change, completion ->
+        val shippingCost = shippingCosts.getValue(change.shippingOptionId ?: "standard")
+
+        completion.complete(
+            GooglePayPaymentDataUpdate(
+                total = subtotal + shippingCost,
+                displayItems = listOf(
+                    GooglePayDisplayItem("Subtotal", GooglePayDisplayItemType.SUBTOTAL, subtotal),
+                    GooglePayDisplayItem("Shipping", GooglePayDisplayItemType.SHIPPING_OPTION, shippingCost)
+                )
+            )
+        )
+    }
+)
+
+val googlePay = sdk.googlePay(this, config, listener, callbacks)
+```
+
+To offer shipping options, set them in `shipping`:
+
+| Options                            | Description                                                                                                                              |
+|------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------|
+| `shipping.options`                 | The shipping options the customer can select. Each `GooglePayShippingOption` has a unique `id`, a `label` and an optional `description`. |
+| `shipping.defaultSelectedOptionId` | Optional. The `id` of the shipping option selected when the payment sheet opens. Must match one of the `shipping.options`.               |
+
+The `callbackTrigger` of the change tells you what happened:
+
+| Triggers           | Description                                                                                                                              |
+|--------------------|------------------------------------------------------------------------------------------------------------------------------------------|
+| `INITIALIZE`       | The payment sheet opened.                                                                                                                |
+| `SHIPPING_ADDRESS` | The customer selected another shipping address. `shippingAddress` contains only the locality, administrative area, postal code and country code. |
+| `SHIPPING_OPTION`  | The customer selected another shipping option. `shippingOptionId` contains its ID.                                                       |
+| `PAYMENT_METHOD`   | The customer selected another card. `card` contains its network, type and partial billing address.                                       |
+
+When you request a shipping address, each change also contains the current shipping address and the selected shipping
+option (when shipping options are included). In your update, set only what changes:
+
+| Fields            | Description                                                                                                                                                  |
+|-------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `total`           | The new total amount in the smallest currency unit. The currency cannot change.                                                                              |
+| `totalStatus`     | `GooglePayTotalStatus.FINAL` or `ESTIMATED`.                                                                                                                 |
+| `displayItems`    | The new line items.                                                                                                                                          |
+| `shippingOptions` | The new list of shipping options.                                                                                                                            |
+| `error`           | A `GooglePaySheetError` shown in the payment sheet, with a `reason` (`GooglePaySheetErrorReason`, for example `SHIPPING_ADDRESS_UNSERVICEABLE`) and a `message`. |
+
+The following rules apply:
+
+- `onPaymentDataChanged` requires `shipping`, or `onPaymentAuthorized` together with `billingAddress`. With `shipping`,
+  it also requires `onPaymentAuthorized`, `displayItems` and `totalLabel`.
+- `shipping.options` requires `onPaymentDataChanged`, so that you can return the price of the selected option.
+- The SDK calls `onPaymentDataChanged` on the main thread. You can call `completion.complete(...)` from any thread.
+- Respond within 30 seconds. If `onPaymentDataChanged` throws an exception or completes with an invalid update, the
+  payment sheet shows the message "The payment could not be completed. Please try again." and nothing changes. The
+  error is not sent to `onPaymentError`; the SDK only logs it.
+
+The [GooglePayPaymentResult](#googlepaypaymentresult) contains the `total` of your last successful update and the
+`shippingOptionId` of the shipping option the customer selected.
+
+### Completing the payment
+
+`onPaymentSuccess` receives a [GooglePayPaymentResult](#googlepaypaymentresult). Send its `encryptedPaymentData` to
+your server to create the payment. If you use `onPaymentAuthorized`, take `encryptedPaymentData` from the result passed
+to `onPaymentAuthorized`. You can send it in one of two ways:
+
+1. Send `encryptedPaymentData` to your server as is. Make a Create Payment request from your server with the
+   `mobilePaymentMethodSpecificInput` object, where `paymentProductId` is `320`, and `encryptedPaymentData` is the
+   payment token.
+2. Encrypt it with the SDK, the same way as card data in
+   [Encrypt payment information](#3-encrypt-payment-information), and send the `encryptedCustomerInput` to your
+   server. Make a Create Payment request from your server with the `encryptedCustomerInput` and the
+   `mobilePaymentMethodSpecificInput` object, where `paymentProductId` is `320`.
+
+> Use the token exactly as you receive it in `encryptedPaymentData`. Do not change it, for example by quoting it.
+
+**_java:_**
+
+```java
+// Way 2: encryptedPaymentData is the payment token
+sdk.getPaymentProduct(320, paymentContext, new PaymentProductResponseListener() {
+    @Override
+    public void onSuccess(PaymentProduct paymentProduct) {
+        PaymentRequest paymentRequest = new PaymentRequest(paymentProduct, null, false);
+        paymentRequest.setValue("encryptedPaymentData", encryptedPaymentData);
+
+        sdk.encryptPaymentRequest(paymentRequest, new PaymentRequestPreparedListener() {
+            @Override
+            public void onSuccess(EncryptedRequest encryptedRequest) {
+                // Send encryptedRequest.getEncryptedCustomerInput() to your server.
+            }
+
+            @Override
+            public void onFailure(@NonNull SdkException exception) {
+                // handle error state
+            }
+        });
+    }
+
+    @Override
+    public void onFailure(@NonNull SdkException exception) {
+        // handle error state
+    }
+});
+```
+
+**_kotlin:_**
+
+```kotlin
+// Way 2: encryptedPaymentData is the payment token; the exception handling is omitted from this example
+lifecycleScope.launch {
+    val paymentProduct = sdk.getPaymentProduct(320, paymentContext)
+    val paymentRequest = PaymentRequest(paymentProduct)
+    paymentRequest.setValue("encryptedPaymentData", encryptedPaymentData)
+
+    val encryptedRequest = sdk.encryptPaymentRequest(paymentRequest)
+    // Send encryptedRequest.encryptedCustomerInput to your server.
+}
+```
+
+Find the request your server sends to our platform in the Server-to-server chapter of our Google Pay guide.
+
+### Using the mounted Google Pay component
+
+`GooglePayComponent` offers the following methods:
+
+| Methods                            | Description                                                                                                            |
+|------------------------------------|------------------------------------------------------------------------------------------------------------------------|
+| `mount(container, paymentContext)` | Shows the Google Pay button in the container. Call it again with a new payment context when the amount changes: the button is replaced. |
+| `unmount()`                        | Removes the Google Pay button from the container.                                                                      |
+
+> You can call `unmount()` at any time, including more than once. If you call `unmount()` or `mount(...)` while the
+> payment sheet is open, the outcome of that payment is not sent to your `GooglePayEventListener`.
+
+### Google Pay error handling
+
+The Google Pay component sends all errors to `onPaymentError` as an `SdkException`. These are categorised as follows:
+
+- `ConfigurationException`: Indicates that the component is misconfigured. Common causes include:
+    - The configuration is not valid (for example, a missing `pspid`, a lower-case country code or both issuer
+      country lists set).
+    - The payment context and configuration have no country code.
+    - The payment context contains a currency code that is not three upper-case letters, or a currency with more than
+      two decimals.
+- `ResponseException`: The Client API request for payment product 320 failed.
+- `CommunicationException`: A network error occurred.
+- `GooglePayException`: Covers every case where Google Pay cannot be used, and the errors returned by Google Pay. Its
+  `code` is `SdkExceptionType.GOOGLE_PAY_EXCEPTION`. Read `exception.reason` to tell the cases apart:
+    - `NOT_AVAILABLE` (`GooglePayException.REASON_NOT_AVAILABLE`): Google Pay is not available for your customer, or
+      not set up for your session. Hide the Google Pay button.
+    - `TIMEOUT` (`REASON_TIMEOUT`) and `AVAILABILITY_CHECK_FAILED` (`REASON_AVAILABILITY_CHECK_FAILED`): Google Pay did
+      not answer in time, or the check failed. The original error is in `exception.cause`. Hide the Google Pay button.
+    - Any other reason is the name of a Google status code, for example `DEVELOPER_ERROR`, and its number is in
+      `exception.metadata["statusCode"]`. It points to a problem in your integration, or to missing or outdated Google
+      Play services.
+
+> The customer closing the payment sheet is not an error and calls `onPaymentCancel`.
 
 ## Development
 

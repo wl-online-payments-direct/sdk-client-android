@@ -82,10 +82,13 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:5.3.2")
     implementation("com.google.code.gson:gson:2.13.2")
     implementation("androidx.annotation:annotation:1.9.1")
+    api("androidx.activity:activity:1.10.1")
+    api("androidx.fragment:fragment:1.8.5")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.2")
 
-    implementation("com.google.android.gms:play-services-wallet:19.5.0")
+    implementation("com.google.android.gms:play-services-wallet:20.0.0")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("io.mockk:mockk:1.14.7")

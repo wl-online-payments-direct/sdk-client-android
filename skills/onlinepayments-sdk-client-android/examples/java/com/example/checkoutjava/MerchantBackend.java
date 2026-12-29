@@ -143,6 +143,19 @@ public final class MerchantBackend {
         }, callback);
     }
 
+    /** Your backend creates the payment (Create Payment) with the Google Pay token as it was received. */
+    public static void submitGooglePayToken(
+            String orderId,
+            String encryptedPaymentData,
+            Callback<MerchantPaymentResponse> callback) {
+        run(() -> {
+            JSONObject body = new JSONObject()
+                    .put("orderId", orderId)
+                    .put("encryptedPaymentData", encryptedPaymentData);
+            return toPaymentResponse(postJson("/api/checkout/google-pay", body));
+        }, callback);
+    }
+
     /** Your backend reads the payment status, for example after the customer returned from 3-D Secure. */
     public static void fetchPaymentStatus(String orderId, Callback<MerchantPaymentResponse> callback) {
         run(() -> toPaymentResponse(postJson("/api/checkout/status", new JSONObject().put("orderId", orderId))),

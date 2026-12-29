@@ -12,16 +12,15 @@
 
 package com.onlinepayments.sdk.client.android.services
 
-import android.content.Context
 import com.google.gson.Gson
 import com.onlinepayments.sdk.client.android.domain.AmountOfMoney
 import com.onlinepayments.sdk.client.android.domain.AmountOfMoneyWithAmount
 import com.onlinepayments.sdk.client.android.domain.Constants
 import com.onlinepayments.sdk.client.android.domain.PaymentContext
 import com.onlinepayments.sdk.client.android.domain.PaymentContextWithAmount
-import com.onlinepayments.sdk.client.android.domain.configuration.SdkConfiguration
 import com.onlinepayments.sdk.client.android.domain.configuration.SessionData
 import com.onlinepayments.sdk.client.android.domain.exceptions.ApiError
+import com.onlinepayments.sdk.client.android.domain.exceptions.GooglePayException
 import com.onlinepayments.sdk.client.android.domain.exceptions.ResponseException
 import com.onlinepayments.sdk.client.android.domain.paymentProduct.BasicPaymentProducts
 import com.onlinepayments.sdk.client.android.domain.paymentProduct.PaymentProduct
@@ -33,6 +32,7 @@ import com.onlinepayments.sdk.client.android.infrastructure.interfaces.IApiClien
 import com.onlinepayments.sdk.client.android.infrastructure.interfaces.ICacheManager
 import com.onlinepayments.sdk.client.android.infrastructure.interfaces.IPaymentProductFactory
 import com.onlinepayments.sdk.client.android.infrastructure.utils.CacheManager
+import com.onlinepayments.sdk.client.android.services.interfaces.IGooglePayService
 import com.onlinepayments.sdk.client.android.services.interfaces.IPaymentProductService
 import com.onlinepayments.sdk.client.android.testUtil.GsonHelper
 import io.mockk.clearAllMocks
@@ -50,9 +50,8 @@ import kotlin.test.assertTrue
 class PaymentProductServiceTest {
 
     private lateinit var apiClient: IApiClient
-    private lateinit var context: Context
     private lateinit var sessionData: SessionData
-    private lateinit var sdkConfiguration: SdkConfiguration
+    private lateinit var googlePayService: IGooglePayService
     private lateinit var paymentProductService: IPaymentProductService
     private lateinit var paymentContext: PaymentContext
     private lateinit var cacheManager: ICacheManager
@@ -65,7 +64,8 @@ class PaymentProductServiceTest {
 
         cacheManager = CacheManager()
         apiClient = mockk()
-        context = mockk(relaxed = true)
+        googlePayService = mockk()
+        coEvery { googlePayService.isReadyToPay(any()) } returns true
         paymentProductFactory = PaymentProductFactory()
         gson = Gson()
 
@@ -85,19 +85,12 @@ class PaymentProductServiceTest {
             assetUrl = "https://assets.example.com"
         )
 
-        sdkConfiguration = SdkConfiguration(
-            environmentIsProduction = false,
-            appIdentifier = "TestApp",
-            sdkIdentifier = "AndroidSDK"
-        )
-
         paymentProductService = PaymentProductService(
             apiClient = apiClient,
-            context = context,
             sessionData = sessionData,
-            configuration = sdkConfiguration,
             cacheManager = cacheManager,
-            paymentProductFactory = paymentProductFactory
+            paymentProductFactory = paymentProductFactory,
+            googlePayService = googlePayService
         )
     }
 
@@ -109,6 +102,24 @@ class PaymentProductServiceTest {
 
         assertNotNull(result)
         assertTrue(result.paymentProducts.isNotEmpty(), "Should return at least one payment product")
+    }
+
+    @Test
+    fun `getBasicPaymentProducts hides Google Pay instead of failing when the availability check fails`() = runTest {
+        val dto = GsonHelper.fromResourceJson("basicPaymentProducts.json", BasicPaymentProductsDto::class.java)
+        dto.paymentProducts!!.first().id = Constants.PAYMENT_PRODUCT_ID_GOOGLEPAY
+        coEvery {
+            apiClient.getBasicPaymentProducts(customerId = sessionData.customerId, params = paymentContext.toMap())
+        } returns dto
+        coEvery { googlePayService.isReadyToPay(any()) } throws GooglePayException(
+            "Google Pay did not answer in time.",
+            mapOf(GooglePayException.REASON_KEY to GooglePayException.REASON_TIMEOUT)
+        )
+
+        val result = paymentProductService.getBasicPaymentProducts(paymentContext)
+
+        assertTrue(result.paymentProducts.isNotEmpty())
+        assertTrue(result.paymentProducts.none { it.id == Constants.PAYMENT_PRODUCT_ID_GOOGLEPAY })
     }
 
     @Test
@@ -146,6 +157,33 @@ class PaymentProductServiceTest {
 
         assertEquals("Product with id $unavailableId not found or not available.", exception.message)
     }
+
+    @Test
+    fun `getPaymentProduct returns product 320 without the availability check when checkAvailability is false`() =
+        runTest {
+            val dto = GsonHelper.fromResourceJson("cardPaymentProduct.json", PaymentProductDto::class.java)
+            dto.id = Constants.PAYMENT_PRODUCT_ID_GOOGLEPAY
+            coEvery {
+                apiClient.getPaymentProduct(
+                    customerId = sessionData.customerId,
+                    productId = Constants.PAYMENT_PRODUCT_ID_GOOGLEPAY.toString(),
+                    params = paymentContext.toMap()
+                )
+            } returns dto
+            coEvery { googlePayService.isReadyToPay(any()) } returns false
+
+            assertFailsWith<ResponseException> {
+                paymentProductService.getPaymentProduct(Constants.PAYMENT_PRODUCT_ID_GOOGLEPAY, paymentContext)
+            }
+
+            val result = paymentProductService.getPaymentProduct(
+                Constants.PAYMENT_PRODUCT_ID_GOOGLEPAY,
+                paymentContext,
+                checkAvailability = false
+            )
+
+            assertEquals(Constants.PAYMENT_PRODUCT_ID_GOOGLEPAY, result.id)
+        }
 
     @Test
     fun `getPaymentProduct returns PaymentProduct successfully`() = runTest {

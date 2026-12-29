@@ -89,6 +89,14 @@ suspend fun submitEncryptedPayment(
     return postJson("/api/checkout/payment", body).toPaymentResponse()
 }
 
+/** Your backend creates the payment (Create Payment) with the Google Pay token as it was received. */
+suspend fun submitGooglePayToken(orderId: String, encryptedPaymentData: String): MerchantPaymentResponse {
+    val body = JSONObject()
+        .put("orderId", orderId)
+        .put("encryptedPaymentData", encryptedPaymentData)
+    return postJson("/api/checkout/google-pay", body).toPaymentResponse()
+}
+
 /** Your backend reads the payment status, for example after the customer returned from 3-D Secure. */
 suspend fun fetchPaymentStatus(orderId: String): MerchantPaymentResponse =
     postJson("/api/checkout/status", JSONObject().put("orderId", orderId)).toPaymentResponse()

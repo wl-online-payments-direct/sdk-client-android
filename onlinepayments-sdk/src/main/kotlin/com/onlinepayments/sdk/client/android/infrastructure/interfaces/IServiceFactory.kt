@@ -14,6 +14,7 @@ package com.onlinepayments.sdk.client.android.infrastructure.interfaces
 
 import com.onlinepayments.sdk.client.android.services.interfaces.IClientService
 import com.onlinepayments.sdk.client.android.services.interfaces.IEncryptionService
+import com.onlinepayments.sdk.client.android.services.interfaces.IGooglePayService
 import com.onlinepayments.sdk.client.android.services.interfaces.IPaymentProductService
 
 internal interface IServiceFactory {
@@ -22,4 +23,5 @@ internal interface IServiceFactory {
     val paymentProductService: IPaymentProductService
     val cacheManager: ICacheManager
     val clientService: IClientService
+    val googlePayService: IGooglePayService
 }

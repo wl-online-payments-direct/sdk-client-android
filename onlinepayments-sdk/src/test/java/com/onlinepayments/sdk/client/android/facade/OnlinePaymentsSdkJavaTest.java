@@ -20,7 +20,10 @@ import static org.junit.Assert.assertThrows;
 import static org.mockito.Mockito.mock;
 
 import android.content.Context;
+import android.widget.FrameLayout;
 
+import androidx.activity.ComponentActivity;
+import androidx.annotation.NonNull;
 import androidx.test.core.app.ApplicationProvider;
 
 import com.google.gson.JsonElement;
@@ -34,6 +37,11 @@ import com.onlinepayments.sdk.client.android.domain.configuration.SessionData;
 import com.onlinepayments.sdk.client.android.domain.currencyConversion.ConversionResultType;
 import com.onlinepayments.sdk.client.android.domain.currencyConversion.CurrencyConversionResponse;
 import com.onlinepayments.sdk.client.android.domain.exceptions.ResponseException;
+import com.onlinepayments.sdk.client.android.domain.exceptions.SdkException;
+import com.onlinepayments.sdk.client.android.domain.googlePay.GooglePayAuthorizationResult;
+import com.onlinepayments.sdk.client.android.domain.googlePay.GooglePayConfig;
+import com.onlinepayments.sdk.client.android.domain.googlePay.GooglePayPaymentDataUpdate;
+import com.onlinepayments.sdk.client.android.domain.googlePay.GooglePayPaymentResult;
 import com.onlinepayments.sdk.client.android.domain.iin.IinDetailStatus;
 import com.onlinepayments.sdk.client.android.domain.iin.IinDetailsResponse;
 import com.onlinepayments.sdk.client.android.domain.paymentProduct.BasicPaymentProduct;
@@ -45,10 +53,14 @@ import com.onlinepayments.sdk.client.android.domain.paymentRequest.EncryptedRequ
 import com.onlinepayments.sdk.client.android.domain.paymentRequest.PaymentRequest;
 import com.onlinepayments.sdk.client.android.domain.publicKey.PublicKeyResponse;
 import com.onlinepayments.sdk.client.android.domain.surchargeCalculation.SurchargeCalculationResponse;
+import com.onlinepayments.sdk.client.android.facade.googlePay.GooglePayComponent;
+import com.onlinepayments.sdk.client.android.facade.listeners.GooglePayEventListener;
+import com.onlinepayments.sdk.client.android.facade.listeners.GooglePayPaymentSheetCallbacks;
 import com.onlinepayments.sdk.client.android.infrastructure.apiModels.paymentProduct.PaymentProductDto;
 import com.onlinepayments.sdk.client.android.infrastructure.factories.PaymentProductFactory;
 import com.onlinepayments.sdk.client.android.infrastructure.providers.LoggerProvider;
 import com.onlinepayments.sdk.client.android.infrastructure.utils.Logger;
+import com.onlinepayments.sdk.client.android.testUtil.GooglePayTestHelper;
 import com.onlinepayments.sdk.client.android.testUtil.GsonHelperJava;
 import com.onlinepayments.sdk.client.android.testUtil.TestDates;
 
@@ -56,6 +68,8 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
+import org.robolectric.android.controller.ActivityController;
 import org.robolectric.RobolectricTestRunner;
 
 import java.util.List;
@@ -84,12 +98,14 @@ public class OnlinePaymentsSdkJavaTest {
         LoggerProvider.INSTANCE.setLogger(mockLogger);
 
         OnlinePaymentsSdk.Companion.setMainDispatcher(testDispatcher);
+        GooglePayTestHelper.mockGooglePay(true);
     }
 
     @After
     public void tearDown() throws Exception {
         mockWebServer.shutdown();
         LoggerProvider.INSTANCE.reset();
+        GooglePayTestHelper.unmockGooglePay();
     }
 
     @Test
@@ -344,6 +360,45 @@ public class OnlinePaymentsSdkJavaTest {
                 () -> sdk.getPaymentProductSync(filteredId, paymentContext)
             );
         }
+    }
+
+    @Test
+    public void testGooglePayWithPaymentSheetCallbacks() {
+        try (ActivityController<ComponentActivity> activityController =
+                 Robolectric.buildActivity(ComponentActivity.class).setup()) {
+            assertGooglePayWithPaymentSheetCallbacks(activityController.get());
+        }
+    }
+
+    private void assertGooglePayWithPaymentSheetCallbacks(ComponentActivity activity) {
+        GooglePayConfig config = new GooglePayConfig("TestPSPID", "Test Merchant");
+        GooglePayEventListener listener = new GooglePayEventListener() {
+            @Override
+            public void onPaymentSuccess(@NonNull GooglePayPaymentResult result) {
+            }
+
+            @Override
+            public void onPaymentError(@NonNull SdkException exception) {
+            }
+        };
+        GooglePayPaymentSheetCallbacks callbacks = new GooglePayPaymentSheetCallbacks(
+            (payment, completion) -> completion.complete(GooglePayAuthorizationResult.success()),
+            (change, completion) -> completion.complete(new GooglePayPaymentDataUpdate())
+        );
+        PaymentContextWithAmount paymentContext = new PaymentContextWithAmount(
+            new AmountOfMoneyWithAmount(1298L, "EUR"),
+            "NL",
+            false
+        );
+        FrameLayout container = new FrameLayout(activity);
+
+        GooglePayComponent googlePay = getSdk().googlePay(activity, config, listener, callbacks);
+        GooglePayComponent googlePayWithoutCallbacks = getSdk().googlePay(activity, config, listener);
+        googlePay.mount(container, paymentContext);
+        googlePay.unmount();
+
+        assertNotNull(googlePayWithoutCallbacks);
+        assertEquals(0, container.getChildCount());
     }
 
     private OnlinePaymentsSdk getSdk() {

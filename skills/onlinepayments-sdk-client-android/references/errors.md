@@ -11,7 +11,8 @@ wrap any other exception in a plain `SdkException`.
 | `CommunicationException` | No response, a network error, or a response that is not JSON. `cause` holds the underlying exception | Let the customer retry |
 | `ResponseException` | The Client API returned an error response. `httpStatusCode` is set; `apiError` has `errorId` and `errors` (each with `errorCode`). Also thrown with `httpStatusCode` 404 when no payment product is available, or for a product the SDK cannot process | Get new session data, create a new `OnlinePaymentsSdk` and restart the checkout |
 | `EncryptionException` | Encryption failed, or `encryptTokenRequest` without a payment product id | Restart the checkout |
-| `ConfigurationException` | `OnlinePaymentsSdk(...)` with a blank session value or a `clientApiUrl` that is not a valid URL | Fix the integration |
+| `ConfigurationException` | `OnlinePaymentsSdk(...)` with a blank session value or a `clientApiUrl` that is not a valid URL. For Google Pay (in `onPaymentError`): a `GooglePayConfig` or payment sheet callbacks that are not valid, no country code, a currency code that is not three upper-case letters or a currency with more than two decimals | Fix the integration |
+| `GooglePayException` | Google Pay returned an error (in `onPaymentError` of the Google Pay component). Read `exception.reason`: `NOT_AVAILABLE`, `TIMEOUT` and `AVAILABILITY_CHECK_FAILED` mean the customer cannot use Google Pay now; any other reason is the name of the Google status code (`metadata["statusCode"]` is its number) and points to a problem in the integration or in Google Play services | Log the reason and code; let the customer choose another payment method |
 | `IllegalStateSdkException` | `getIinDetails` while another IIN lookup is running | Wait for the first lookup, then look up the latest input (see `CardDetector`) |
 
 `getIinDetails` needs different handling for two cases, because it does not throw for them: below 6
@@ -34,6 +35,7 @@ enum class ErrorAction {
     RETRY, // a network problem, or a call that overlapped another: the same call can be tried again
     RESTART_CHECKOUT, // get new session data from your backend and create a new OnlinePaymentsSdk
     INTEGRATION_ERROR, // a bug in the integration: fix the code
+    OFFER_OTHER_PAYMENT_METHOD, // Google Pay failed: offer another payment method
 }
 
 // Call from the catch block around an SDK call. A CancellationException is rethrown: it is not an error.
@@ -67,7 +69,11 @@ fun classifySdkError(error: Throwable): ErrorAction {
         // Encryption failed, or encryptTokenRequest without a payment product id.
         is EncryptionException -> ErrorAction.RESTART_CHECKOUT
 
-        // A blank session value or an invalid clientApiUrl when the SDK is created.
+        // An error returned by Google Pay. Log only metadata["reason"] and metadata["statusCode"].
+        is GooglePayException -> ErrorAction.OFFER_OTHER_PAYMENT_METHOD
+
+        // A blank session value or an invalid clientApiUrl when the SDK is created, or a Google Pay
+        // configuration that is not valid.
         is ConfigurationException -> ErrorAction.INTEGRATION_ERROR
 
         else -> ErrorAction.INTEGRATION_ERROR

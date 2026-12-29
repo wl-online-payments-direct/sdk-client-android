@@ -24,7 +24,8 @@ internal interface IPaymentProductService {
 
     suspend fun getPaymentProduct(
         productId: Int,
-        paymentContext: PaymentContext
+        paymentContext: PaymentContext,
+        checkAvailability: Boolean = true
     ): PaymentProduct
 
     suspend fun getPaymentProductNetworks(

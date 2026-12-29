@@ -24,6 +24,9 @@ import com.onlinepayments.sdk.client.android.domain.currencyConversion.Conversio
 import com.onlinepayments.sdk.client.android.domain.exceptions.IllegalStateSdkException
 import com.onlinepayments.sdk.client.android.domain.exceptions.ResponseException
 import com.onlinepayments.sdk.client.android.domain.exceptions.SdkException
+import com.onlinepayments.sdk.client.android.domain.googlePay.GooglePayAuthorizationResult
+import com.onlinepayments.sdk.client.android.domain.googlePay.GooglePayConfig
+import com.onlinepayments.sdk.client.android.domain.googlePay.GooglePayPaymentResult
 import com.onlinepayments.sdk.client.android.domain.iin.IinDetailStatus
 import com.onlinepayments.sdk.client.android.domain.paymentRequest.CreditCardTokenRequest
 import com.onlinepayments.sdk.client.android.domain.paymentRequest.PaymentRequest
@@ -32,18 +35,23 @@ import com.onlinepayments.sdk.client.android.domain.paymentProduct.PaymentProduc
 import com.onlinepayments.sdk.client.android.domain.publicKey.PublicKeyResponse
 import com.onlinepayments.sdk.client.android.facade.helpers.SessionDataNormalizer
 import com.onlinepayments.sdk.client.android.facade.listeners.BasicPaymentProductsResponseListener
+import com.onlinepayments.sdk.client.android.facade.listeners.GooglePayEventListener
+import com.onlinepayments.sdk.client.android.facade.listeners.GooglePayPaymentSheetCallbacks
 import com.onlinepayments.sdk.client.android.facade.listeners.PaymentProductResponseListener
 import com.onlinepayments.sdk.client.android.facade.listeners.PublicKeyResponseListener
 import com.onlinepayments.sdk.client.android.infrastructure.interfaces.IServiceFactory
 import com.onlinepayments.sdk.client.android.infrastructure.providers.LoggerProvider
-import com.onlinepayments.sdk.client.android.infrastructure.utils.GooglePayUtil
 import com.onlinepayments.sdk.client.android.infrastructure.utils.Logger
+import androidx.activity.ComponentActivity
+import androidx.fragment.app.Fragment
+import androidx.fragment.app.FragmentActivity
 import androidx.test.core.app.ApplicationProvider
 import com.onlinepayments.sdk.client.android.testUtil.TestDates
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import com.onlinepayments.sdk.client.android.testUtil.GooglePayTestHelper
 import com.onlinepayments.sdk.client.android.testUtil.GsonHelper
-import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkObject
@@ -78,6 +86,12 @@ class OnlinePaymentsSDKTest {
     private lateinit var mockWebServer: MockWebServer
     private val mockContext = ApplicationProvider.getApplicationContext<android.app.Application>()
     private val mockLogger = mockk<Logger>(relaxed = true)
+    private val googlePayConfig = GooglePayConfig("TestPSPID", "Test Merchant")
+    private val googlePayEventListener = object : GooglePayEventListener {
+        override fun onPaymentSuccess(result: GooglePayPaymentResult) = Unit
+
+        override fun onPaymentError(exception: SdkException) = Unit
+    }
     private lateinit var originalMainDispatcher: CoroutineDispatcher
 
     companion object {
@@ -90,9 +104,7 @@ class OnlinePaymentsSDKTest {
         Dispatchers.setMain(testDispatcher)
         mockWebServer = MockWebServer()
         mockWebServer.start()
-        mockkObject(GooglePayUtil)
-        every { GooglePayUtil.isGooglePayAllowed(any(), any(), any()) } returns false
-        coEvery { GooglePayUtil.isGooglePayAllowed(any(), any(), any()) } returns false
+        GooglePayTestHelper.mockGooglePay(isReadyToPay = true)
 
         LoggerProvider.logger = mockLogger
         OnlinePaymentsSdk.mainDispatcher = testDispatcher
@@ -963,6 +975,39 @@ class OnlinePaymentsSDKTest {
 
         val actualResult = assertNotNull(result)
         assertEquals("12345678-aaaa-bbbb-cccc-876543218765", actualResult.getKeyId())
+    }
+
+    @Test
+    fun `googlePay returns a component for an Activity, with and without payment sheet callbacks`() {
+        val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        val callbacks = GooglePayPaymentSheetCallbacks(
+            onPaymentAuthorized = { _, completion -> completion.complete(GooglePayAuthorizationResult.success()) }
+        )
+
+        assertNotNull(getSdk().googlePay(activity, googlePayConfig, googlePayEventListener))
+        assertNotNull(getSdk().googlePay(activity, googlePayConfig, googlePayEventListener, callbacks))
+    }
+
+    @Test
+    fun `googlePay returns a component for a Fragment that is added to an Activity`() {
+        val activity = Robolectric.buildActivity(FragmentActivity::class.java).setup().get()
+        val fragment = Fragment()
+        activity.supportFragmentManager.beginTransaction().add(fragment, "googlePay").commitNow()
+
+        assertNotNull(getSdk().googlePay(fragment, googlePayConfig, googlePayEventListener))
+    }
+
+    @Test
+    fun `googlePay throws IllegalStateSdkException for a Fragment that is not added to an Activity`() {
+        val exception = assertFailsWith<IllegalStateSdkException> {
+            getSdk().googlePay(Fragment(), googlePayConfig, googlePayEventListener)
+        }
+
+        assertEquals(
+            "The Google Pay component must be created after the Fragment is added to an Activity, for example in " +
+                "onCreate.",
+            exception.message
+        )
     }
 
     private fun getSessionData(): SessionData {

@@ -18,8 +18,8 @@ public final class PaymentProducts {
     }
 
     // [START list-payment-products-java]
-    // Google Pay (320) is returned by the SDK when the device can pay with it, but the payment sheet
-    // is your code (see the Google Pay section). Leave it out when your app does not implement it.
+    // Google Pay (320) is returned by the SDK when the device can pay with it (see the Google Pay
+    // section). Leave it out when your app does not implement it.
     public static final int GOOGLE_PAY_PAYMENT_PRODUCT_ID = 320;
 
     // product.getLogo() is a partial path: build the full URL with the assetUrl of the session data.

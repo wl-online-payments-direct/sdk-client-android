@@ -6,8 +6,8 @@ import com.onlinepayments.sdk.client.android.domain.paymentProduct.BasicPaymentP
 import com.onlinepayments.sdk.client.android.facade.OnlinePaymentsSdk
 
 // [START list-payment-products]
-// Google Pay (320) is returned by the SDK when the device can pay with it, but the payment sheet
-// is your code (see the Google Pay section). Leave it out when your app does not implement it.
+// Google Pay (320) is returned by the SDK when the device can pay with it (see the Google Pay
+// section). Leave it out when your app does not implement it.
 const val GOOGLE_PAY_PAYMENT_PRODUCT_ID = 320
 
 // product.logo is a partial path: build the full URL with the assetUrl of the session data.

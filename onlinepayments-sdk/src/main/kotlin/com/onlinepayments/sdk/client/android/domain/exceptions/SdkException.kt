@@ -21,7 +21,8 @@ enum class SdkExceptionType {
     COMMUNICATION_EXCEPTION,
     CLIENT_ERROR,
     ENCRYPTION_EXCEPTION,
-    SDK_EXCEPTION
+    SDK_EXCEPTION,
+    GOOGLE_PAY_EXCEPTION
 }
 
 typealias SdkExceptionMetadata = Map<String, Any?>

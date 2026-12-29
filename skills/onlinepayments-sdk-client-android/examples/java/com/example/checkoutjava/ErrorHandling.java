@@ -6,6 +6,7 @@ import com.onlinepayments.sdk.client.android.domain.exceptions.ApiErrorItem;
 import com.onlinepayments.sdk.client.android.domain.exceptions.CommunicationException;
 import com.onlinepayments.sdk.client.android.domain.exceptions.ConfigurationException;
 import com.onlinepayments.sdk.client.android.domain.exceptions.EncryptionException;
+import com.onlinepayments.sdk.client.android.domain.exceptions.GooglePayException;
 import com.onlinepayments.sdk.client.android.domain.exceptions.IllegalStateSdkException;
 import com.onlinepayments.sdk.client.android.domain.exceptions.InvalidArgumentException;
 import com.onlinepayments.sdk.client.android.domain.exceptions.ResponseException;
@@ -21,7 +22,8 @@ public final class ErrorHandling {
         SHOW_VALIDATION_ERRORS, // the customer can fix the input
         RETRY, // a network problem, or a call that overlapped another: the same call can be tried again
         RESTART_CHECKOUT, // get new session data from your backend and create a new OnlinePaymentsSdk
-        INTEGRATION_ERROR // a bug in the integration: fix the code
+        INTEGRATION_ERROR, // a bug in the integration: fix the code
+        OFFER_OTHER_PAYMENT_METHOD // Google Pay failed: offer another payment method
     }
 
     // Call with the SdkException that a listener's onFailure receives. Kotlin does not declare the
@@ -65,7 +67,13 @@ public final class ErrorHandling {
             return ErrorAction.RESTART_CHECKOUT;
         }
 
-        // A blank session value or an invalid clientApiUrl when the SDK is created.
+        // An error returned by Google Pay. Log only the metadata entries "reason" and "statusCode".
+        if (error instanceof GooglePayException) {
+            return ErrorAction.OFFER_OTHER_PAYMENT_METHOD;
+        }
+
+        // A blank session value or an invalid clientApiUrl when the SDK is created, or a Google Pay
+        // configuration that is not valid.
         if (error instanceof ConfigurationException) {
             return ErrorAction.INTEGRATION_ERROR;
         }
